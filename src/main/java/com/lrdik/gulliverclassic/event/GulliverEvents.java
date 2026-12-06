@@ -384,8 +384,9 @@ public final class GulliverEvents {
         }
 
         Vec3 motion = player.getDeltaMovement();
-        double climbY = player.isShiftKeyDown() ? 0.0D : 0.14D;
-        player.setDeltaMovement(motion.x, climbY, motion.z);
+        // Slower, deliberate wall climbing (~3.3x slower) + firm grip against sideways slip
+        double climbY = player.isShiftKeyDown() ? 0.0D : 0.042D;
+        player.setDeltaMovement(motion.x * 0.65D, climbY, motion.z * 0.65D);
         player.resetFallDistance();
     }
 

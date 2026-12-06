@@ -57,7 +57,7 @@ public class GulliverPlayerLayer extends RenderLayer<AbstractClientPlayer, Playe
             poseStack.translate(0.0F, -0.64F + crouchOffset, 0.0F);
             poseStack.mulPose(Axis.ZP.rotationDegrees(sway));
             poseStack.mulPose(Axis.XP.rotationDegrees(-90.0F));
-            poseStack.scale(1.55F, 1.55F, 1.55F);
+            poseStack.scale(2.15F, 2.15F, 2.15F);
             itemRenderer.renderStatic(
                     player,
                     PAPER_STACK,

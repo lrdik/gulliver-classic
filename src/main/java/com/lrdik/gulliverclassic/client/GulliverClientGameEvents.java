@@ -14,11 +14,15 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -45,9 +49,9 @@ public final class GulliverClientGameEvents {
     }
 
     /**
-     * Renders custom two-handed first-person animations for:
-     * 1) Holding the Paper parachute overhead with both raised arms.
-     * 2) Alternating hand-over-hand wall climbing with Slimeballs in both hands.
+     * Renders body/world-anchored two-handed first-person animations for:
+     * 1) Holding the large Paper parachute overhead (fixed to body while head turns freely).
+     * 2) World-Y-anchored Slimeball wall climbing (hands stick to points on the block face).
      * 3) Hiding the waist-level Lily Pad while standing on the Lily Pad raft.
      */
     @SubscribeEvent
@@ -80,7 +84,8 @@ public final class GulliverClientGameEvents {
                         event.getMultiBufferSource(),
                         event.getPackedLight(),
                         player,
-                        event.getPartialTick()
+                        event.getPartialTick(),
+                        event.getInterpolatedPitch()
                 );
             }
             return;
@@ -100,37 +105,43 @@ public final class GulliverClientGameEvents {
             float pitch
     ) {
         float ageInTicks = player.tickCount + partialTick;
-        float sway = !player.onGround() ? Mth.sin(ageInTicks * 0.25F) * 3.5F : 0.0F;
-        // Looking up (pitch < 0) brings the overhead canopy & hands further down into center view
-        float pitchShiftY = Mth.clamp(-pitch / 90.0F, -0.25F, 0.55F) * 0.34F;
+        float sway = !player.onGround() ? Mth.sin(ageInTicks * 0.25F) * 3.0F : 0.0F;
+        float viewYaw = player.getViewYRot(partialTick);
+        float bodyYaw = Mth.rotLerp(partialTick, player.yBodyRotO, player.yBodyRot);
+        float yawDiff = Mth.wrapDegrees(viewYaw - bodyYaw);
 
         poseStack.pushPose();
-        poseStack.translate(0.0F, -pitchShiftY, 0.0F);
+        // Counter-rotate camera pitch & head yaw so arms stay anchored to the body overhead
+        // while only the player's head moves up/down/around!
+        poseStack.mulPose(Axis.XP.rotationDegrees(pitch * 0.94F));
+        poseStack.mulPose(Axis.YP.rotationDegrees(yawDiff * 0.85F));
         poseStack.mulPose(Axis.ZP.rotationDegrees(sway));
 
-        // Right arm reaching up to grip the right side of the paper
+        // Right arm: closer to center & slimmer so it matches the large overhead paper canopy
         poseStack.pushPose();
-        poseStack.translate(0.36F, -0.14F, -0.56F);
-        poseStack.mulPose(Axis.ZP.rotationDegrees(12.0F));
-        poseStack.mulPose(Axis.XP.rotationDegrees(-18.0F));
+        poseStack.translate(0.18F, -0.10F, -0.36F);
+        poseStack.mulPose(Axis.ZP.rotationDegrees(9.0F));
+        poseStack.mulPose(Axis.XP.rotationDegrees(-16.0F));
         poseStack.mulPose(Axis.YP.rotationDegrees(180.0F));
+        poseStack.scale(0.62F, 0.72F, 0.62F);
         renderCleanArm(poseStack, buffer, packedLight, player, true);
         poseStack.popPose();
 
-        // Left arm reaching up to grip the left side of the paper
+        // Left arm: closer to center & slimmer
         poseStack.pushPose();
-        poseStack.translate(-0.36F, -0.14F, -0.56F);
-        poseStack.mulPose(Axis.ZP.rotationDegrees(-12.0F));
-        poseStack.mulPose(Axis.XP.rotationDegrees(-18.0F));
+        poseStack.translate(-0.18F, -0.10F, -0.36F);
+        poseStack.mulPose(Axis.ZP.rotationDegrees(-9.0F));
+        poseStack.mulPose(Axis.XP.rotationDegrees(-16.0F));
         poseStack.mulPose(Axis.YP.rotationDegrees(180.0F));
+        poseStack.scale(0.62F, 0.72F, 0.62F);
         renderCleanArm(poseStack, buffer, packedLight, player, false);
         poseStack.popPose();
 
-        // Overhead paper sheet resting directly across both raised fists
+        // Large overhead paper sheet (~2.6x scale) resting directly on both raised hands
         poseStack.pushPose();
-        poseStack.translate(0.0F, 0.44F, -0.75F);
-        poseStack.mulPose(Axis.XP.rotationDegrees(78.0F));
-        poseStack.scale(1.18F, 1.18F, 1.18F);
+        poseStack.translate(0.0F, 0.34F, -0.48F);
+        poseStack.mulPose(Axis.XP.rotationDegrees(86.0F));
+        poseStack.scale(2.60F, 2.60F, 2.60F);
         Minecraft.getInstance().getItemRenderer().renderStatic(
                 player,
                 GulliverPlayerLayer.PAPER_STACK,
@@ -153,18 +164,82 @@ public final class GulliverClientGameEvents {
             MultiBufferSource buffer,
             int packedLight,
             AbstractClientPlayer player,
-            float partialTick
+            float partialTick,
+            float pitch
     ) {
-        float ageInTicks = player.tickCount + partialTick;
-        boolean paused = player.isShiftKeyDown();
-        float phase = ageInTicks * 0.58F;
-        float rightY = paused ? 0.04F : Mth.sin(phase) * 0.16F;
-        float leftY = paused ? -0.04F : -Mth.sin(phase) * 0.16F;
-        float rightZ = paused ? 0.0F : -Math.max(0.0F, Mth.cos(phase)) * 0.06F;
-        float leftZ = paused ? 0.0F : -Math.max(0.0F, -Mth.cos(phase)) * 0.06F;
+        double py = Mth.lerp(partialTick, player.yo, player.getY());
+        double scale = Math.max(0.0625D, player.getScale());
+        float viewYaw = player.getViewYRot(partialTick);
+        float wallYaw = findClimbedWallYaw(player, partialTick);
+        float yawDiff = Mth.wrapDegrees(viewYaw - wallYaw);
 
-        renderClimbingHandWithSlime(poseStack, buffer, packedLight, player, true, 0.32F, -0.44F + rightY, -0.54F + rightZ);
-        renderClimbingHandWithSlime(poseStack, buffer, packedLight, player, false, -0.32F, -0.44F + leftY, -0.54F + leftZ);
+        // Full 2-hand climb cycle driven strictly by actual world Y coordinate!
+        double worldCycle = 0.62D * scale;
+        float tRight = Mth.positiveModulo((float) (py / worldCycle), 1.0F);
+        float tLeft = Mth.positiveModulo(tRight + 0.5F, 1.0F);
+
+        float[] rightAnchor = computeWallAnchorOffset(tRight);
+        float[] leftAnchor = computeWallAnchorOffset(tLeft);
+
+        poseStack.pushPose();
+        // Lock hands to the wall face orientation so looking around moves only the head!
+        poseStack.mulPose(Axis.XP.rotationDegrees(pitch));
+        poseStack.mulPose(Axis.YP.rotationDegrees(yawDiff));
+
+        renderClimbingHandWithSlime(
+                poseStack, buffer, packedLight, player, true,
+                0.22F, -0.34F + rightAnchor[0], -0.48F + rightAnchor[1]
+        );
+        renderClimbingHandWithSlime(
+                poseStack, buffer, packedLight, player, false,
+                -0.22F, -0.34F + leftAnchor[0], -0.48F + leftAnchor[1]
+        );
+
+        poseStack.popPose();
+    }
+
+    /**
+     * Computes (offsetY, pullBackZ) for a hand over one climb cycle t in [0, 1):
+     * - For t in [0, 0.65]: hand & slimeball stay 100% stationary in world Y on the block face!
+     * - For t in (0.65, 1.0): hand peels off the wall (+Z), reaches smoothly up to the next hold, and sticks back on.
+     */
+    private static float[] computeWallAnchorOffset(float t) {
+        final float cycleViewSpan = 0.56F;
+        final float halfStanceSpan = 0.5F * 0.65F * cycleViewSpan; // 0.182F
+        if (t <= 0.65F) {
+            float offsetY = halfStanceSpan - cycleViewSpan * t;
+            return new float[]{offsetY, 0.0F};
+        } else {
+            float s = (t - 0.65F) / 0.35F;
+            float smooth = s * s * (3.0F - 2.0F * s);
+            float offsetY = Mth.lerp(smooth, -halfStanceSpan, halfStanceSpan);
+            float pullBackZ = Mth.sin(s * (float) Math.PI) * 0.14F;
+            return new float[]{offsetY, pullBackZ};
+        }
+    }
+
+    /**
+     * Detects which horizontal block face the player is pressed against so the hands face straight into the wall.
+     */
+    private static float findClimbedWallYaw(Player player, float partialTick) {
+        Level level = player.level();
+        AABB box = player.getBoundingBox();
+        double probe = Math.max(0.02D, 0.08D * player.getScale());
+        float sumX = 0.0F;
+        float sumZ = 0.0F;
+
+        for (Direction dir : Direction.Plane.HORIZONTAL) {
+            AABB shifted = box.move(dir.getStepX() * probe, 0.0D, dir.getStepZ() * probe);
+            if (!level.noCollision(player, shifted)) {
+                sumX += dir.getStepX();
+                sumZ += dir.getStepZ();
+            }
+        }
+
+        if (sumX != 0.0F || sumZ != 0.0F) {
+            return (float) (Mth.atan2(-sumX, sumZ) * Mth.RAD_TO_DEG);
+        }
+        return Mth.rotLerp(partialTick, player.yBodyRotO, player.yBodyRot);
     }
 
     private static void renderClimbingHandWithSlime(
@@ -180,19 +255,20 @@ public final class GulliverClientGameEvents {
         float side = rightHand ? 1.0F : -1.0F;
         poseStack.pushPose();
         poseStack.translate(x, y, z);
-        poseStack.mulPose(Axis.ZP.rotationDegrees(side * 10.0F));
-        poseStack.mulPose(Axis.XP.rotationDegrees(-36.0F));
+        poseStack.mulPose(Axis.ZP.rotationDegrees(side * 8.0F));
+        poseStack.mulPose(Axis.XP.rotationDegrees(-32.0F));
+        poseStack.scale(0.68F, 0.68F, 0.68F);
 
-        // Arm (rotated 180 around Y so inner palm faces forward toward the wall)
+        // Arm (rotated 180 around Y so inner palm presses against the wall)
         poseStack.pushPose();
         poseStack.mulPose(Axis.YP.rotationDegrees(180.0F));
         renderCleanArm(poseStack, buffer, packedLight, player, rightHand);
         poseStack.popPose();
 
-        // Slimeball pressed in the palm at the tip of the hand (Y = +0.58)
+        // Slimeball squished between the palm and the wall block
         poseStack.pushPose();
-        poseStack.translate(-side * 0.04F, 0.58F, -0.08F);
-        poseStack.scale(0.32F, 0.32F, 0.32F);
+        poseStack.translate(-side * 0.03F, 0.58F, -0.09F);
+        poseStack.scale(0.38F, 0.38F, 0.38F);
         Minecraft.getInstance().getItemRenderer().renderStatic(
                 player,
                 GulliverPlayerLayer.SLIME_BALL_STACK,

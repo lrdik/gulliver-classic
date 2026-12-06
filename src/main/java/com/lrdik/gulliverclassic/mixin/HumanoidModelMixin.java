@@ -61,8 +61,10 @@ public abstract class HumanoidModelMixin<T extends LivingEntity> {
             this.rightArm.yRot = 0.0F;
             this.leftArm.yRot = 0.0F;
         } else if (GulliverPlayerLayer.isClimbingWithSlime(player)) {
-            // Alternating wall-climbing arm strokes (steady grip when holding Shift)
-            float climbWave = player.isShiftKeyDown() ? 0.0F : Mth.sin(ageInTicks * 0.55F) * 0.60F;
+            // World-Y-driven climbing strokes so arms match actual movement on the block and freeze when stopped
+            double scale = Math.max(0.0625D, player.getScale());
+            float phase = (float) (player.getY() / (0.62D * scale)) * Mth.TWO_PI;
+            float climbWave = Mth.sin(phase) * 0.58F;
             this.rightArm.xRot = -1.85F + climbWave;
             this.leftArm.xRot = -1.85F - climbWave;
             this.rightArm.zRot = 0.12F;
