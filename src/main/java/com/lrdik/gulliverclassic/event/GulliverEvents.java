@@ -21,6 +21,8 @@ import net.minecraft.world.entity.animal.Cat;
 import net.minecraft.world.entity.animal.Chicken;
 import net.minecraft.world.entity.animal.Fox;
 import net.minecraft.world.entity.animal.Ocelot;
+import net.minecraft.world.entity.animal.Parrot;
+import net.minecraft.world.entity.monster.Blaze;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.FishingHook;
@@ -39,6 +41,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.EntityMountEvent;
 import net.neoforged.neoforge.event.entity.living.LivingEvent;
 import net.neoforged.neoforge.event.entity.living.LivingFallEvent;
 import net.neoforged.neoforge.event.entity.player.CanContinueSleepingEvent;
@@ -363,6 +366,16 @@ public final class GulliverEvents {
     }
 
     @SubscribeEvent
+    public void onEntityMount(EntityMountEvent event) {
+        if (event.isDismounting()) {
+            Entity mounted = event.getEntityBeingMounted();
+            if (mounted instanceof Parrot || mounted instanceof Blaze) {
+                mounted.setNoGravity(false);
+            }
+        }
+    }
+
+    @SubscribeEvent
     public void onEntityTick(EntityTickEvent.Post event) {
         if (!(event.getEntity() instanceof LivingEntity living) || living.level().isClientSide()) {
             return;
@@ -370,16 +383,27 @@ public final class GulliverEvents {
 
         SizeManager.tickEntityScale(living);
 
-        // Allow tiny players crouching in tall grass to shake off pursuing monsters
-        if (Config.ENABLE_TINY_GRASS_STEALTH.get()
-                && living instanceof Mob mob
-                && mob.tickCount % 20 == 0
-                && mob.getTarget() instanceof Player prey
-                && SizeManager.isTiny(prey)
-                && prey.isShiftKeyDown()
-                && isHidingInVegetation(prey)
-                && mob.distanceToSqr(prey) > 6.25D) {
-            mob.setTarget(null);
+        if (living instanceof Mob mob) {
+            // Prevent a ridden mob (e.g. spider, phantom, chicken) from attacking the rider on its own back
+            if (mob.getTarget() != null && mob.hasPassenger(mob.getTarget())) {
+                mob.setTarget(null);
+            }
+
+            // Restore normal gravity if a Parrot/Blaze is no longer actively steered
+            if ((mob instanceof Parrot || mob instanceof Blaze) && mob.isNoGravity() && mob.getControllingPassenger() == null) {
+                mob.setNoGravity(false);
+            }
+
+            // Allow tiny players crouching in tall grass to shake off pursuing monsters
+            if (Config.ENABLE_TINY_GRASS_STEALTH.get()
+                    && mob.tickCount % 20 == 0
+                    && mob.getTarget() instanceof Player prey
+                    && SizeManager.isTiny(prey)
+                    && prey.isShiftKeyDown()
+                    && isHidingInVegetation(prey)
+                    && mob.distanceToSqr(prey) > 6.25D) {
+                mob.setTarget(null);
+            }
         }
 
         if (!SizeManager.isGiant(living) || !living.onGround()) {

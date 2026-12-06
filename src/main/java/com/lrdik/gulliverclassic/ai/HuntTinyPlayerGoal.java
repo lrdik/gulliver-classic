@@ -44,7 +44,10 @@ public class HuntTinyPlayerGoal extends Goal {
 
     @Override
     public boolean canUse() {
-        if (!Config.ENABLE_TINY_PREDATORS.get() || this.predator.isBaby() || this.predator.isPassenger()) {
+        if (!Config.ENABLE_TINY_PREDATORS.get()
+                || this.predator.isBaby()
+                || this.predator.isPassenger()
+                || this.predator.isVehicle()) {
             return false;
         }
         if (this.predator instanceof TamableAnimal tamable && tamable.isTame()) {
@@ -85,7 +88,10 @@ public class HuntTinyPlayerGoal extends Goal {
 
     @Override
     public boolean canContinueToUse() {
-        if (!Config.ENABLE_TINY_PREDATORS.get() || this.targetPlayer == null || !isValidPrey(this.targetPlayer)) {
+        if (!Config.ENABLE_TINY_PREDATORS.get()
+                || this.predator.isVehicle()
+                || this.targetPlayer == null
+                || !isValidPrey(this.targetPlayer)) {
             return false;
         }
         if (this.predator instanceof TamableAnimal tamable && tamable.isTame()) {

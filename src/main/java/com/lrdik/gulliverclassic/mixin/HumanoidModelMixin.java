@@ -1,6 +1,7 @@
 package com.lrdik.gulliverclassic.mixin;
 
 import com.lrdik.gulliverclassic.client.GulliverPlayerLayer;
+import com.lrdik.gulliverclassic.mount.MountController;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.util.Mth;
@@ -71,6 +72,12 @@ public abstract class HumanoidModelMixin<T extends LivingEntity> {
             this.leftArm.zRot = -0.12F;
             this.rightArm.yRot = 0.0F;
             this.leftArm.yRot = 0.0F;
+        } else if (player.getVehicle() instanceof LivingEntity mount && MountController.canSteerMount(mount, player)) {
+            // Holding reins pose when steering a mount
+            this.rightArm.xRot = -0.95F;
+            this.leftArm.xRot = -0.95F;
+            this.rightArm.yRot = -0.15F;
+            this.leftArm.yRot = 0.15F;
         }
 
         if (GulliverPlayerLayer.isOnLilyPadRaft(player)) {

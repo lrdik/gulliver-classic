@@ -29,6 +29,10 @@ public final class Config {
             .comment("Allow tiny players (scale <= 0.5) to mount larger mobs by right-clicking them with string.")
             .define("enableStringRiding", true);
 
+    public static final ModConfigSpec.BooleanValue ENABLE_MOUNT_STEERING = BUILDER
+            .comment("Allow tiny riders to steer any ridden mob (including 3D flight on bats/parrots/bees/phantoms, wall-climbing on spiders, and gliding on chickens) by holding string or the mob's favorite food.")
+            .define("enableMountSteering", true);
+
     public static final ModConfigSpec.BooleanValue ENABLE_FISHING_GRAPPLE = BUILDER
             .comment("Allow tiny players (scale <= 0.5) to use a fishing rod as a grappling hook.")
             .define("enableFishingGrapple", true);
