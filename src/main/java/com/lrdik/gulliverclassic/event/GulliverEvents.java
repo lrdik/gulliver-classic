@@ -398,13 +398,15 @@ public final class GulliverEvents {
         boolean holdingLilyPad = isHolding(player, Items.LILY_PAD);
 
         if (!holdingLilyPad) {
-            // Without a lily pad, water is heavy and hard to swim in when tiny
-            if (player.isInWater() && !player.isSwimming()) {
+            // Without a lily pad, tiny players sink straight to the bottom and cannot swim up
+            if (player.isInWater()) {
+                player.setSwimming(false);
                 Vec3 motion = player.getDeltaMovement();
+                double sinkY = Math.min(motion.y - 0.055D, -0.045D);
                 player.setDeltaMovement(
-                        motion.x * 0.88D,
-                        motion.y - 0.012D,
-                        motion.z * 0.88D
+                        motion.x * 0.78D,
+                        sinkY,
+                        motion.z * 0.78D
                 );
             }
             return;
@@ -455,14 +457,16 @@ public final class GulliverEvents {
             player.setPos(player.getX(), surfaceY, player.getZ());
         }
 
-        // Smooth raft glide speed with cap
+        // Gentle, slower lily pad raft paddling speed
+        double maxRaftSpeed = 0.095D;
         double horizSpeed = Math.hypot(motion.x, motion.z);
-        double vx = motion.x;
-        double vz = motion.z;
-        if (horizSpeed > 0.005D && horizSpeed < 0.22D) {
-            double boost = Math.min(1.06D, 0.22D / horizSpeed);
-            vx *= boost;
-            vz *= boost;
+        double vx = motion.x * 0.82D;
+        double vz = motion.z * 0.82D;
+        double dampedSpeed = Math.hypot(vx, vz);
+        if (dampedSpeed > maxRaftSpeed && horizSpeed > 0.0D) {
+            double scale = maxRaftSpeed / dampedSpeed;
+            vx *= scale;
+            vz *= scale;
         }
 
         player.setDeltaMovement(vx, nextY, vz);

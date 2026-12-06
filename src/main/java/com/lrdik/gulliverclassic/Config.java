@@ -46,8 +46,8 @@ public final class Config {
             .define("enableGiantTrampling", true);
 
     public static final ModConfigSpec.BooleanValue ENABLE_GIANT_GRAB_THROW = BUILDER
-            .comment("Allow giant players (scale >= 2.0) to sneak + right-click smaller mobs with an empty hand to pick them up, and left-click to throw them.")
-            .define("enableGiantGrabThrow", true);
+            .comment("Allow giant players (scale >= 2.0) to sneak + right-click smaller mobs with an empty hand to pick them up, and left-click to throw them. (Frozen/disabled by default for now)")
+            .define("enableGiantGrabThrow", false);
 
     public static final ModConfigSpec SPEC = BUILDER.build();
 
