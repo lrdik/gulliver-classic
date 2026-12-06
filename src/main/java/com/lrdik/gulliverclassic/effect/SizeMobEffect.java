@@ -24,6 +24,6 @@ public class SizeMobEffect extends MobEffect {
             entity.removeEffect(ModEffects.EMBIGGENING);
         }
 
-        SizeManager.updateEntityScale(entity);
+        SizeManager.tickEntityScale(entity);
     }
 }

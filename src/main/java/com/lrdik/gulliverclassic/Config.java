@@ -13,8 +13,12 @@ public final class Config {
             .comment("Maximum allowed entity scale (classic Gulliver is 8.0 = 8x size).")
             .defineInRange("maxScale", 8.0, 1.0, 16.0);
 
+    public static final ModConfigSpec.BooleanValue SMOOTH_SIZE_TRANSITIONS = BUILDER
+            .comment("Smoothly animate growth and shrinking instead of snapping instantly.")
+            .define("smoothSizeTransitions", true);
+
     public static final ModConfigSpec.BooleanValue ENABLE_PAPER_GLIDING = BUILDER
-            .comment("Allow tiny players (scale <= 0.5) to glide by holding paper.")
+            .comment("Allow tiny players (scale <= 0.5) to glide by holding paper and catch thermal updrafts over fire/campfires.")
             .define("enablePaperGliding", true);
 
     public static final ModConfigSpec.BooleanValue ENABLE_SLIME_CLIMBING = BUILDER
@@ -25,9 +29,25 @@ public final class Config {
             .comment("Allow tiny players (scale <= 0.5) to mount larger mobs by right-clicking them with string.")
             .define("enableStringRiding", true);
 
+    public static final ModConfigSpec.BooleanValue ENABLE_FISHING_GRAPPLE = BUILDER
+            .comment("Allow tiny players (scale <= 0.5) to use a fishing rod as a grappling hook.")
+            .define("enableFishingGrapple", true);
+
+    public static final ModConfigSpec.BooleanValue ENABLE_LILY_PAD_RAFT = BUILDER
+            .comment("Allow tiny players (scale <= 0.5) to float and paddle across water while holding a lily pad.")
+            .define("enableLilyPadRaft", true);
+
     public static final ModConfigSpec.BooleanValue ENABLE_GIANT_STOMPING = BUILDER
             .comment("Allow giant entities (scale >= 2.0) to stomp much smaller entities.")
             .define("enableGiantStomping", true);
+
+    public static final ModConfigSpec.BooleanValue ENABLE_GIANT_TRAMPLING = BUILDER
+            .comment("Allow giant entities (scale >= 2.0) to trample farmland, crops, grass, and flowers underfoot.")
+            .define("enableGiantTrampling", true);
+
+    public static final ModConfigSpec.BooleanValue ENABLE_GIANT_GRAB_THROW = BUILDER
+            .comment("Allow giant players (scale >= 2.0) to sneak + right-click smaller mobs with an empty hand to pick them up, and left-click to throw them.")
+            .define("enableGiantGrabThrow", true);
 
     public static final ModConfigSpec SPEC = BUILDER.build();
 

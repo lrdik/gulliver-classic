@@ -24,7 +24,9 @@ public final class SizeManager {
     private static final ResourceLocation ATTACK_DAMAGE_MOD = GulliverClassic.id("attack_damage");
     private static final ResourceLocation ATTACK_KNOCKBACK_MOD = GulliverClassic.id("attack_knockback");
 
-    private static final double EPSILON = 0.001D;
+    private static final double EPSILON = 0.002D;
+    // Log-space step per tick (~12% per tick -> ~0.8s smooth transition for 4x change)
+    private static final double LOG_STEP_RATE = 0.14D;
 
     private SizeManager() {
     }
@@ -34,13 +36,20 @@ public final class SizeManager {
     }
 
     public static double getBaseScale(LivingEntity entity) {
+        if (!entity.hasData(ModAttachments.BASE_SCALE)) {
+            return 1.0D;
+        }
         return entity.getData(ModAttachments.BASE_SCALE);
     }
 
     public static void setBaseScale(LivingEntity entity, double scale) {
         double clamped = clampScale(scale);
         entity.setData(ModAttachments.BASE_SCALE, clamped);
-        updateEntityScale(entity);
+        if (!Config.SMOOTH_SIZE_TRANSITIONS.get()) {
+            applyScaleAttributes(entity, computeTargetScale(entity));
+        } else {
+            tickEntityScale(entity);
+        }
     }
 
     public static void resetBaseScale(LivingEntity entity) {
@@ -79,31 +88,70 @@ public final class SizeManager {
     }
 
     /**
-     * Lightweight guard called periodically on server entities so scale never drifts
-     * out of sync with active effects (e.g. after milk, /effect clear, or mod interactions).
+     * Smoothly steps the entity's current scale toward its target scale each tick.
+     * Uses a fast path so untouched default-sized entities have negligible overhead.
      */
-    public static void ensureSynced(LivingEntity entity) {
+    public static void tickEntityScale(LivingEntity entity) {
         if (entity.level().isClientSide()) {
             return;
         }
-        double expected = computeTargetScale(entity);
-        double actual = getCurrentScale(entity);
-        if (Math.abs(expected - actual) > EPSILON) {
-            updateEntityScale(entity);
+
+        double currentScale = getCurrentScale(entity);
+        boolean hasCustomBase = entity.hasData(ModAttachments.BASE_SCALE);
+        boolean hasSizeEffect = entity.hasEffect(ModEffects.EMBIGGENING) || entity.hasEffect(ModEffects.MINIFYING);
+
+        // Fast path: untouched 1.0x entity with no size effects
+        if (!hasCustomBase && !hasSizeEffect && Math.abs(currentScale - 1.0D) < EPSILON) {
+            return;
         }
+
+        double targetScale = computeTargetScale(entity);
+        if (Math.abs(targetScale - currentScale) < EPSILON) {
+            return;
+        }
+
+        double nextScale;
+        if (!Config.SMOOTH_SIZE_TRANSITIONS.get()) {
+            nextScale = targetScale;
+        } else {
+            double logCurrent = Math.log(Math.max(0.01D, currentScale));
+            double logTarget = Math.log(Math.max(0.01D, targetScale));
+            double diff = logTarget - logCurrent;
+            if (Math.abs(diff) <= 0.025D) {
+                nextScale = targetScale;
+            } else {
+                double step = diff * LOG_STEP_RATE;
+                // Ensure minimum perceptible progress so it never stalls
+                double minStep = Math.copySign(Math.min(Math.abs(diff), 0.015D), diff);
+                if (Math.abs(step) < Math.abs(minStep)) {
+                    step = minStep;
+                }
+                nextScale = Math.exp(logCurrent + step);
+            }
+        }
+
+        applyScaleAttributes(entity, clampScale(nextScale));
     }
 
     /**
-     * Computes target scale from persistent base scale + active Embiggening / Minifying effects
-     * and applies all proportional vanilla attribute modifiers.
+     * Immediately snaps entity attributes to its target scale (used on join/respawn).
      */
     public static void updateEntityScale(LivingEntity entity) {
         if (entity.level().isClientSide()) {
             return;
         }
+        applyScaleAttributes(entity, computeTargetScale(entity));
+    }
+
+    /**
+     * Applies all proportional vanilla attribute modifiers for the given scale.
+     */
+    public static void applyScaleAttributes(LivingEntity entity, double targetScale) {
+        if (entity.level().isClientSide()) {
+            return;
+        }
 
         double previousScale = getCurrentScale(entity);
-        double targetScale = computeTargetScale(entity);
 
         if (Math.abs(targetScale - 1.0D) < EPSILON) {
             clearModifiers(entity);

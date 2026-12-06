@@ -2,20 +2,32 @@ package com.lrdik.gulliverclassic.event;
 
 import com.lrdik.gulliverclassic.Config;
 import com.lrdik.gulliverclassic.command.SizeCommand;
-import com.lrdik.gulliverclassic.effect.ModEffects;
 import com.lrdik.gulliverclassic.size.SizeManager;
+import net.minecraft.core.BlockPos;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.FishingHook;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CampfireBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingFallEvent;
-import net.neoforged.neoforge.event.entity.living.MobEffectEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
@@ -52,35 +64,71 @@ public final class GulliverEvents {
     }
 
     @SubscribeEvent
-    public void onEffectRemoved(MobEffectEvent.Remove event) {
-        if (event.getEffectInstance() != null && isSizeEffect(event.getEffectInstance().getEffect().value())) {
-            LivingEntity entity = event.getEntity();
-            if (!entity.level().isClientSide() && entity.getServer() != null) {
-                entity.getServer().execute(() -> SizeManager.updateEntityScale(entity));
-            }
-        }
-    }
-
-    @SubscribeEvent
-    public void onEffectExpired(MobEffectEvent.Expired event) {
-        if (event.getEffectInstance() != null && isSizeEffect(event.getEffectInstance().getEffect().value())) {
-            LivingEntity entity = event.getEntity();
-            if (!entity.level().isClientSide() && entity.getServer() != null) {
-                entity.getServer().execute(() -> SizeManager.updateEntityScale(entity));
-            }
-        }
-    }
-
-    @SubscribeEvent
     public void onPlayerTick(PlayerTickEvent.Post event) {
         Player player = event.getEntity();
-        if (player.isSpectator() || player.getAbilities().flying) {
+        if (player.isSpectator()) {
             return;
         }
 
-        if (SizeManager.isTiny(player)) {
+        if (!player.getAbilities().flying && SizeManager.isTiny(player)) {
             handlePaperGliding(player);
             handleSlimeClimbing(player);
+            handleLilyPadRaft(player);
+        }
+
+        if (!player.level().isClientSide() && SizeManager.isGiant(player)) {
+            handleGiantThrow(player);
+        }
+    }
+
+    @SubscribeEvent
+    public void onRightClickItem(PlayerInteractEvent.RightClickItem event) {
+        if (!Config.ENABLE_FISHING_GRAPPLE.get()) {
+            return;
+        }
+
+        Player player = event.getEntity();
+        if (!event.getItemStack().is(Items.FISHING_ROD) || !SizeManager.isTiny(player)) {
+            return;
+        }
+
+        FishingHook hook = player.fishing;
+        if (hook == null || hook.isRemoved()) {
+            return;
+        }
+
+        Level level = player.level();
+        boolean anchored = hook.onGround()
+                || hook.horizontalCollision
+                || hook.verticalCollision
+                || hook.getHookedIn() != null
+                || !level.noCollision(hook.getBoundingBox().inflate(0.25D));
+
+        if (!anchored) {
+            return;
+        }
+
+        Vec3 toHook = hook.position().subtract(player.position());
+        double dist = toHook.length();
+        if (dist < 0.4D) {
+            return;
+        }
+
+        Vec3 dir = toHook.normalize();
+        double pullSpeed = Mth.clamp(0.75D + dist * 0.045D, 0.75D, 1.35D);
+        Vec3 launch = new Vec3(
+                dir.x * pullSpeed,
+                Math.max(0.32D, dir.y * pullSpeed + 0.28D),
+                dir.z * pullSpeed
+        );
+
+        player.setDeltaMovement(launch);
+        player.hurtMarked = true;
+        player.resetFallDistance();
+
+        if (!level.isClientSide()) {
+            level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                    SoundEvents.FISHING_BOBBER_RETRIEVE, SoundSource.PLAYERS, 0.8F, 1.35F);
         }
     }
 
@@ -92,26 +140,53 @@ public final class GulliverEvents {
                 && SizeManager.isTiny(player)
                 && isHolding(player, Items.PAPER)) {
             event.setDamageMultiplier(0.0F);
+            return;
+        }
+
+        if (!entity.level().isClientSide()
+                && Config.ENABLE_GIANT_TRAMPLING.get()
+                && SizeManager.isGiant(entity)
+                && event.getDistance() >= 2.0F) {
+            handleGiantTrampling(entity);
         }
     }
 
     @SubscribeEvent
     public void onEntityInteract(PlayerInteractEvent.EntityInteract event) {
-        if (!Config.ENABLE_STRING_RIDING.get()) {
-            return;
-        }
-
         Player player = event.getEntity();
         if (!(event.getTarget() instanceof LivingEntity target)) {
             return;
         }
 
-        if (event.getItemStack().is(Items.STRING)
+        double playerScale = SizeManager.getCurrentScale(player);
+        double targetScale = SizeManager.getCurrentScale(target);
+
+        // Tiny player + String -> ride larger mob
+        if (Config.ENABLE_STRING_RIDING.get()
+                && event.getItemStack().is(Items.STRING)
                 && SizeManager.isTiny(player)
                 && !player.isPassenger()
-                && SizeManager.getCurrentScale(target) >= SizeManager.getCurrentScale(player) * 1.5D) {
+                && targetScale >= playerScale * 1.5D) {
             if (!player.level().isClientSide()) {
                 player.startRiding(target, true);
+            }
+            event.setCancellationResult(InteractionResult.sidedSuccess(player.level().isClientSide()));
+            event.setCanceled(true);
+            return;
+        }
+
+        // Giant player + Sneak + empty main hand -> pick up much smaller mob
+        if (Config.ENABLE_GIANT_GRAB_THROW.get()
+                && event.getHand() == InteractionHand.MAIN_HAND
+                && player.isShiftKeyDown()
+                && player.getMainHandItem().isEmpty()
+                && SizeManager.isGiant(player)
+                && player.getPassengers().isEmpty()
+                && playerScale >= targetScale * 2.0D) {
+            if (!player.level().isClientSide()) {
+                target.startRiding(player, true);
+                player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
+                        SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, 0.8F, 0.6F);
             }
             event.setCancellationResult(InteractionResult.sidedSuccess(player.level().isClientSide()));
             event.setCanceled(true);
@@ -124,42 +199,122 @@ public final class GulliverEvents {
             return;
         }
 
-        if (living.tickCount % 10 == 0) {
-            SizeManager.ensureSynced(living);
-        }
+        SizeManager.tickEntityScale(living);
 
-        if (!Config.ENABLE_GIANT_STOMPING.get()) {
+        if (!SizeManager.isGiant(living) || !living.onGround()) {
             return;
         }
 
-        if (!SizeManager.isGiant(living) || !living.onGround() || living.tickCount % 5 != 0) {
+        boolean moving = living.getDeltaMovement().horizontalDistanceSqr() >= 0.002D;
+        if (!moving) {
             return;
         }
 
-        // Only stomp when actually moving
-        if (living.getDeltaMovement().horizontalDistanceSqr() < 0.002D) {
-            return;
+        if (Config.ENABLE_GIANT_STOMPING.get() && living.tickCount % 5 == 0) {
+            handleGiantStomping(living);
         }
 
-        double giantScale = SizeManager.getCurrentScale(living);
-        AABB footBox = living.getBoundingBox().inflate(0.1D, 0.05D, 0.1D);
-        List<LivingEntity> victims = living.level().getEntitiesOfClass(
+        if (Config.ENABLE_GIANT_TRAMPLING.get() && living.tickCount % 4 == 0) {
+            handleGiantTrampling(living);
+        }
+    }
+
+    private static void handleGiantStomping(LivingEntity giant) {
+        double giantScale = SizeManager.getCurrentScale(giant);
+        AABB footBox = giant.getBoundingBox().inflate(0.1D, 0.05D, 0.1D);
+        List<LivingEntity> victims = giant.level().getEntitiesOfClass(
                 LivingEntity.class,
                 footBox,
-                other -> other != living
+                other -> other != giant
                         && other.isAlive()
-                        && !living.isPassengerOfSameVehicle(other)
+                        && !giant.isPassengerOfSameVehicle(other)
                         && giantScale >= SizeManager.getCurrentScale(other) * 2.5D
         );
 
         float stompDamage = (float) Math.max(2.0D, giantScale * 1.5D);
         for (LivingEntity victim : victims) {
-            if (living instanceof Player player) {
-                victim.hurt(living.damageSources().playerAttack(player), stompDamage);
+            if (giant instanceof Player player) {
+                victim.hurt(giant.damageSources().playerAttack(player), stompDamage);
             } else {
-                victim.hurt(living.damageSources().mobAttack(living), stompDamage);
+                victim.hurt(giant.damageSources().mobAttack(giant), stompDamage);
             }
         }
+    }
+
+    private static void handleGiantTrampling(LivingEntity giant) {
+        Level level = giant.level();
+        if (!(giant instanceof Player) && !level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)) {
+            return;
+        }
+
+        AABB box = giant.getBoundingBox();
+        int minX = Mth.floor(box.minX + 0.05D);
+        int maxX = Mth.floor(box.maxX - 0.05D);
+        int minZ = Mth.floor(box.minZ + 0.05D);
+        int maxZ = Mth.floor(box.maxZ - 0.05D);
+        int feetY = Mth.floor(box.minY);
+
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int x = minX; x <= maxX; x++) {
+            for (int z = minZ; z <= maxZ; z++) {
+                // Soft vegetation at feet level
+                pos.set(x, feetY, z);
+                BlockState feetState = level.getBlockState(pos);
+                if (isTrampleablePlant(feetState)) {
+                    level.destroyBlock(pos, true, giant);
+                }
+
+                // Farmland directly beneath feet
+                pos.set(x, feetY - 1, z);
+                BlockState belowState = level.getBlockState(pos);
+                if (belowState.is(Blocks.FARMLAND)) {
+                    level.setBlock(pos, Blocks.DIRT.defaultBlockState(), Block.UPDATE_ALL);
+                }
+            }
+        }
+    }
+
+    private static boolean isTrampleablePlant(BlockState state) {
+        if (state.isAir()) {
+            return false;
+        }
+        return state.is(BlockTags.FLOWERS)
+                || state.is(BlockTags.CROPS)
+                || state.is(Blocks.SHORT_GRASS)
+                || state.is(Blocks.TALL_GRASS)
+                || state.is(Blocks.FERN)
+                || state.is(Blocks.LARGE_FERN)
+                || state.is(Blocks.DEAD_BUSH);
+    }
+
+    private static void handleGiantThrow(Player giant) {
+        if (!Config.ENABLE_GIANT_GRAB_THROW.get()) {
+            return;
+        }
+        if (!giant.swinging || giant.swingTime != 1 || giant.getPassengers().isEmpty()) {
+            return;
+        }
+
+        double giantScale = SizeManager.getCurrentScale(giant);
+        Entity passenger = giant.getFirstPassenger();
+        if (!(passenger instanceof LivingEntity livingPassenger)) {
+            return;
+        }
+        if (giantScale < SizeManager.getCurrentScale(livingPassenger) * 2.0D) {
+            return;
+        }
+
+        livingPassenger.stopRiding();
+        Vec3 look = giant.getLookAngle();
+        double throwPower = 1.0D + giantScale * 0.16D;
+        livingPassenger.setDeltaMovement(
+                look.x * throwPower,
+                Math.max(0.35D, look.y * throwPower + 0.25D),
+                look.z * throwPower
+        );
+        livingPassenger.hurtMarked = true;
+        giant.level().playSound(null, giant.getX(), giant.getY(), giant.getZ(),
+                SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1.0F, 0.55F);
     }
 
     private static void handlePaperGliding(Player player) {
@@ -171,10 +326,20 @@ public final class GulliverEvents {
         }
 
         Vec3 motion = player.getDeltaMovement();
-        if (motion.y < -0.08D) {
+        Vec3 look = player.getLookAngle();
+        double horizontalBoost = 0.015D;
+
+        if (isOverHeatSource(player)) {
+            // Thermal updraft over fire, lit campfire, lava, or magma
+            double liftY = Math.min(0.22D, Math.max(motion.y + 0.06D, 0.11D));
+            player.setDeltaMovement(
+                    motion.x + look.x * horizontalBoost,
+                    liftY,
+                    motion.z + look.z * horizontalBoost
+            );
+            player.resetFallDistance();
+        } else if (motion.y < -0.08D) {
             // Classic Gulliver paper parachute: slow descent + slight forward drift
-            Vec3 look = player.getLookAngle();
-            double horizontalBoost = 0.015D;
             player.setDeltaMovement(
                     motion.x + look.x * horizontalBoost,
                     -0.08D,
@@ -182,6 +347,31 @@ public final class GulliverEvents {
             );
             player.resetFallDistance();
         }
+    }
+
+    private static boolean isOverHeatSource(Player player) {
+        Level level = player.level();
+        BlockPos.MutableBlockPos pos = player.blockPosition().mutable();
+        for (int dy = 0; dy <= 8; dy++) {
+            BlockState state = level.getBlockState(pos);
+            if (state.is(Blocks.FIRE)
+                    || state.is(Blocks.SOUL_FIRE)
+                    || state.is(Blocks.LAVA)
+                    || state.is(Blocks.MAGMA_BLOCK)) {
+                return true;
+            }
+            if ((state.is(Blocks.CAMPFIRE) || state.is(Blocks.SOUL_CAMPFIRE))
+                    && state.hasProperty(CampfireBlock.LIT)
+                    && state.getValue(CampfireBlock.LIT)) {
+                return true;
+            }
+            // Stop checking if solid block blocks the updraft
+            if (dy > 0 && state.isSolidRender(level, pos)) {
+                return false;
+            }
+            pos.move(0, -1, 0);
+        }
+        return false;
     }
 
     private static void handleSlimeClimbing(Player player) {
@@ -198,11 +388,21 @@ public final class GulliverEvents {
         player.resetFallDistance();
     }
 
-    private static boolean isHolding(Player player, Item item) {
-        return player.getMainHandItem().is(item) || player.getOffhandItem().is(item);
+    private static void handleLilyPadRaft(Player player) {
+        if (!Config.ENABLE_LILY_PAD_RAFT.get()) {
+            return;
+        }
+        if (!isHolding(player, Items.LILY_PAD) || !player.isInWater()) {
+            return;
+        }
+
+        Vec3 motion = player.getDeltaMovement();
+        // Float gently up toward the water surface and paddle faster horizontally
+        double targetY = Math.max(motion.y, 0.06D);
+        player.setDeltaMovement(motion.x * 1.08D, targetY, motion.z * 1.08D);
     }
 
-    private static boolean isSizeEffect(Object effect) {
-        return effect == ModEffects.EMBIGGENING.get() || effect == ModEffects.MINIFYING.get();
+    private static boolean isHolding(Player player, Item item) {
+        return player.getMainHandItem().is(item) || player.getOffhandItem().is(item);
     }
 }
