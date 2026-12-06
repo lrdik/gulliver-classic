@@ -60,15 +60,7 @@ public final class SizeManager {
         return getCurrentScale(entity) >= 1.999D;
     }
 
-    /**
-     * Computes target scale from persistent base scale + active Embiggening / Minifying effects
-     * and applies all proportional vanilla attribute modifiers.
-     */
-    public static void updateEntityScale(LivingEntity entity) {
-        if (entity.level().isClientSide()) {
-            return;
-        }
-
+    public static double computeTargetScale(LivingEntity entity) {
         double targetScale = getBaseScale(entity);
 
         MobEffectInstance embiggen = entity.getEffect(ModEffects.EMBIGGENING);
@@ -83,10 +75,41 @@ public final class SizeManager {
             targetScale /= Math.pow(2.0D, minify.getAmplifier() + 1);
         }
 
-        targetScale = clampScale(targetScale);
+        return clampScale(targetScale);
+    }
+
+    /**
+     * Lightweight guard called periodically on server entities so scale never drifts
+     * out of sync with active effects (e.g. after milk, /effect clear, or mod interactions).
+     */
+    public static void ensureSynced(LivingEntity entity) {
+        if (entity.level().isClientSide()) {
+            return;
+        }
+        double expected = computeTargetScale(entity);
+        double actual = getCurrentScale(entity);
+        if (Math.abs(expected - actual) > EPSILON) {
+            updateEntityScale(entity);
+        }
+    }
+
+    /**
+     * Computes target scale from persistent base scale + active Embiggening / Minifying effects
+     * and applies all proportional vanilla attribute modifiers.
+     */
+    public static void updateEntityScale(LivingEntity entity) {
+        if (entity.level().isClientSide()) {
+            return;
+        }
+
+        double previousScale = getCurrentScale(entity);
+        double targetScale = computeTargetScale(entity);
 
         if (Math.abs(targetScale - 1.0D) < EPSILON) {
             clearModifiers(entity);
+            if (Math.abs(previousScale - 1.0D) >= EPSILON) {
+                entity.refreshDimensions();
+            }
             return;
         }
 
@@ -133,6 +156,10 @@ public final class SizeManager {
             applyModifier(entity, Attributes.ATTACK_KNOCKBACK, ATTACK_KNOCKBACK_MOD, knockbackBonus, AttributeModifier.Operation.ADD_VALUE);
         } else {
             removeModifier(entity, Attributes.ATTACK_KNOCKBACK, ATTACK_KNOCKBACK_MOD);
+        }
+
+        if (Math.abs(previousScale - targetScale) >= EPSILON) {
+            entity.refreshDimensions();
         }
     }
 

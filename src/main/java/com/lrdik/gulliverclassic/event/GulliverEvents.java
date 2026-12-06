@@ -52,16 +52,8 @@ public final class GulliverEvents {
     }
 
     @SubscribeEvent
-    public void onEffectAdded(MobEffectEvent.Added event) {
-        if (isSizeEffect(event.getEffectInstance().getEffect().value())) {
-            SizeManager.updateEntityScale(event.getEntity());
-        }
-    }
-
-    @SubscribeEvent
     public void onEffectRemoved(MobEffectEvent.Remove event) {
         if (event.getEffectInstance() != null && isSizeEffect(event.getEffectInstance().getEffect().value())) {
-            // Delay refresh by clearing after removal happens, or schedule next tick via server
             LivingEntity entity = event.getEntity();
             if (!entity.level().isClientSide() && entity.getServer() != null) {
                 entity.getServer().execute(() -> SizeManager.updateEntityScale(entity));
@@ -128,40 +120,44 @@ public final class GulliverEvents {
 
     @SubscribeEvent
     public void onEntityTick(EntityTickEvent.Post event) {
+        if (!(event.getEntity() instanceof LivingEntity living) || living.level().isClientSide()) {
+            return;
+        }
+
+        if (living.tickCount % 10 == 0) {
+            SizeManager.ensureSynced(living);
+        }
+
         if (!Config.ENABLE_GIANT_STOMPING.get()) {
             return;
         }
 
-        if (!(event.getEntity() instanceof LivingEntity giant) || giant.level().isClientSide()) {
-            return;
-        }
-
-        if (!SizeManager.isGiant(giant) || !giant.onGround() || giant.tickCount % 5 != 0) {
+        if (!SizeManager.isGiant(living) || !living.onGround() || living.tickCount % 5 != 0) {
             return;
         }
 
         // Only stomp when actually moving
-        if (giant.getDeltaMovement().horizontalDistanceSqr() < 0.002D) {
+        if (living.getDeltaMovement().horizontalDistanceSqr() < 0.002D) {
             return;
         }
 
-        double giantScale = SizeManager.getCurrentScale(giant);
-        AABB footBox = giant.getBoundingBox().inflate(0.1D, 0.05D, 0.1D);
-        List<LivingEntity> victims = giant.level().getEntitiesOfClass(
+        double giantScale = SizeManager.getCurrentScale(living);
+        AABB footBox = living.getBoundingBox().inflate(0.1D, 0.05D, 0.1D);
+        List<LivingEntity> victims = living.level().getEntitiesOfClass(
                 LivingEntity.class,
                 footBox,
-                other -> other != giant
+                other -> other != living
                         && other.isAlive()
-                        && !giant.isPassengerOfSameVehicle(other)
+                        && !living.isPassengerOfSameVehicle(other)
                         && giantScale >= SizeManager.getCurrentScale(other) * 2.5D
         );
 
         float stompDamage = (float) Math.max(2.0D, giantScale * 1.5D);
         for (LivingEntity victim : victims) {
-            if (giant instanceof Player player) {
-                victim.hurt(giant.damageSources().playerAttack(player), stompDamage);
+            if (living instanceof Player player) {
+                victim.hurt(living.damageSources().playerAttack(player), stompDamage);
             } else {
-                victim.hurt(giant.damageSources().mobAttack(giant), stompDamage);
+                victim.hurt(living.damageSources().mobAttack(living), stompDamage);
             }
         }
     }
