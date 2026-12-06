@@ -22,8 +22,8 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 
 public class GulliverPlayerLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
-    private static final ItemStack PAPER_STACK = new ItemStack(Items.PAPER);
-    private static final ItemStack LILY_PAD_STACK = new ItemStack(Items.LILY_PAD);
+    public static final ItemStack PAPER_STACK = new ItemStack(Items.PAPER);
+    public static final ItemStack LILY_PAD_STACK = new ItemStack(Items.LILY_PAD);
 
     public GulliverPlayerLayer(RenderLayerParent<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> renderer) {
         super(renderer);
@@ -48,14 +48,15 @@ public class GulliverPlayerLayer extends RenderLayer<AbstractClientPlayer, Playe
 
         var itemRenderer = Minecraft.getInstance().getItemRenderer();
 
-        // Paper parachute held overhead
+        // Paper parachute resting directly on the palms/fingertips of both raised hands
         if (isHoldingPaperOverhead(player)) {
             poseStack.pushPose();
-            // PlayerModel Y points downward: 0 is shoulder/head base, negative is above head
-            float sway = !player.onGround() ? Mth.sin(ageInTicks * 0.25F) * 6.0F : 0.0F;
-            poseStack.translate(0.0F, -0.78F, 0.0F);
+            // Shoulder pivot is Y = 0.125F, raised arm length is 0.625F -> fingertips are at Y = -0.48F
+            float sway = !player.onGround() ? Mth.sin(ageInTicks * 0.25F) * 4.5F : 0.0F;
+            float crouchOffset = player.isCrouching() ? 0.20F : 0.0F;
+            poseStack.translate(0.0F, -0.48F + crouchOffset, 0.0F);
             poseStack.mulPose(Axis.ZP.rotationDegrees(sway));
-            poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
+            poseStack.mulPose(Axis.XP.rotationDegrees(-90.0F));
             poseStack.scale(1.55F, 1.55F, 1.55F);
             itemRenderer.renderStatic(
                     player,
@@ -72,13 +73,17 @@ public class GulliverPlayerLayer extends RenderLayer<AbstractClientPlayer, Playe
             poseStack.popPose();
         }
 
-        // Lily pad raft rendered flat under the player's feet on water
+        // Lily pad raft rendered flat right under the soles of the feet, above the water plane
         if (isOnLilyPadRaft(player)) {
             poseStack.pushPose();
-            // PlayerModel feet are at Y = 1.5F
-            poseStack.translate(0.0F, 1.48F, 0.0F);
-            poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
-            poseStack.scale(2.1F, 2.1F, 2.1F);
+            // Compensate for vanilla crouch render offset (-0.125 world -> ~0.20 model) and keep above water surface
+            float feetY = player.isCrouching() ? 1.22F : 1.42F;
+            float waveRoll = Mth.sin(ageInTicks * 0.16F) * 2.5F;
+            float wavePitch = Mth.cos(ageInTicks * 0.13F) * 2.0F;
+            poseStack.translate(0.0F, feetY, 0.0F);
+            poseStack.mulPose(Axis.ZP.rotationDegrees(waveRoll));
+            poseStack.mulPose(Axis.XP.rotationDegrees(-90.0F + wavePitch));
+            poseStack.scale(2.15F, 2.15F, 2.15F);
             itemRenderer.renderStatic(
                     player,
                     LILY_PAD_STACK,

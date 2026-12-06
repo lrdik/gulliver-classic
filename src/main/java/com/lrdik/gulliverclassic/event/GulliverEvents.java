@@ -2,6 +2,7 @@ package com.lrdik.gulliverclassic.event;
 
 import com.lrdik.gulliverclassic.Config;
 import com.lrdik.gulliverclassic.command.SizeCommand;
+import com.lrdik.gulliverclassic.mixin.LivingEntityAccessor;
 import com.lrdik.gulliverclassic.size.SizeManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.sounds.SoundEvents;
@@ -417,18 +418,33 @@ public final class GulliverEvents {
         BlockPos belowPos = currPos.below();
         FluidState belowFluid = level.getFluidState(belowPos);
 
+        // Shift mechanic on Lily Pad: submerge & brake!
+        // Hold Shift to push the lily pad down and dive underwater; release Shift to buoy back up.
+        if (player.isShiftKeyDown() && (currFluid.is(FluidTags.WATER) || belowFluid.is(FluidTags.WATER))) {
+            player.setSwimming(false);
+            Vec3 motion = player.getDeltaMovement();
+            player.setDeltaMovement(
+                    motion.x * 0.72D,
+                    Math.max(motion.y - 0.025D, -0.045D),
+                    motion.z * 0.72D
+            );
+            player.resetFallDistance();
+            return;
+        }
+
         double surfaceY = Double.NaN;
         if (currFluid.is(FluidTags.WATER)) {
             if (level.getFluidState(currPos.above()).is(FluidTags.WATER)) {
-                // Deep underwater: rise smoothly toward the surface
+                // Underwater with lily pad (and not holding Shift): float smoothly back up to the surface
                 Vec3 motion = player.getDeltaMovement();
-                player.setDeltaMovement(motion.x, Math.min(motion.y + 0.06D, 0.14D), motion.z);
+                player.setDeltaMovement(motion.x * 0.90D, Math.min(motion.y + 0.05D, 0.12D), motion.z * 0.90D);
+                player.resetFallDistance();
                 return;
             }
             surfaceY = currPos.getY() + currFluid.getHeight(level, currPos);
         } else if (belowFluid.is(FluidTags.WATER)) {
             double belowSurface = belowPos.getY() + belowFluid.getHeight(level, belowPos);
-            if (player.getY() <= belowSurface + 0.18D) {
+            if (player.getY() <= belowSurface + 0.22D) {
                 surfaceY = belowSurface;
             }
         }
@@ -438,39 +454,45 @@ public final class GulliverEvents {
         }
 
         Vec3 motion = player.getDeltaMovement();
-        // Allow player to jump off the raft onto shore
-        if (motion.y > 0.15D) {
+        boolean wantsJump = ((LivingEntityAccessor) player).gulliverclassic$isJumping();
+        if (wantsJump) {
+            // Hop off the lily pad raft (e.g. onto shore)
+            player.setDeltaMovement(motion.x, 0.28D, motion.z);
+            player.resetFallDistance();
+            return;
+        }
+        if (motion.y > 0.16D) {
             return;
         }
 
-        double diff = surfaceY - player.getY();
+        // Subtle wave bobbing + smooth surface lock slightly above water plane
+        double waveOffset = Math.sin(player.tickCount * 0.16D) * 0.006D;
+        double targetSurfaceY = surfaceY + 0.02D + waveOffset;
+        double diff = targetSurfaceY - player.getY();
         double nextY;
         if (diff > 0.03D) {
-            // Gently buoy up to the exact water surface without overshooting
-            nextY = Mth.clamp(diff * 0.45D, 0.02D, 0.14D);
-        } else if (diff < -0.05D) {
-            // Settle gently onto the water surface
-            nextY = Math.max(motion.y, -0.04D);
+            nextY = Mth.clamp(diff * 0.40D, 0.015D, 0.12D);
+        } else if (diff < -0.04D) {
+            nextY = Math.max(motion.y, -0.035D);
         } else {
-            // Locked smoothly on the water surface like standing on a raft
             nextY = 0.0D;
-            player.setPos(player.getX(), surfaceY, player.getZ());
+            player.setPos(player.getX(), targetSurfaceY, player.getZ());
         }
 
-        // Gentle, slower lily pad raft paddling speed
-        double maxRaftSpeed = 0.095D;
-        double horizSpeed = Math.hypot(motion.x, motion.z);
-        double vx = motion.x * 0.82D;
-        double vz = motion.z * 0.82D;
-        double dampedSpeed = Math.hypot(vx, vz);
-        if (dampedSpeed > maxRaftSpeed && horizSpeed > 0.0D) {
-            double scale = maxRaftSpeed / dampedSpeed;
-            vx *= scale;
-            vz *= scale;
+        // Boat-like water drift & gentle paddling (onGround stays false -> no footsteps or leg-walk swing!)
+        double maxRaftSpeed = 0.085D;
+        double vx = motion.x * 0.95D;
+        double vz = motion.z * 0.95D;
+        // Air input on false-onGround gives tiny acceleration (~0.02), which glides smoothly with 0.95 inertia
+        double speed = Math.hypot(vx, vz);
+        if (speed > maxRaftSpeed) {
+            double factor = maxRaftSpeed / speed;
+            vx *= factor;
+            vz *= factor;
         }
 
         player.setDeltaMovement(vx, nextY, vz);
-        player.setOnGround(true);
+        player.setOnGround(false);
         player.resetFallDistance();
     }
 

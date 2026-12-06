@@ -23,6 +23,14 @@ public abstract class HumanoidModelMixin<T extends LivingEntity> {
     @Final
     public ModelPart leftArm;
 
+    @Shadow
+    @Final
+    public ModelPart rightLeg;
+
+    @Shadow
+    @Final
+    public ModelPart leftLeg;
+
     @Inject(
             method = "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V",
             at = @At("TAIL")
@@ -41,12 +49,12 @@ public abstract class HumanoidModelMixin<T extends LivingEntity> {
         }
 
         if (GulliverPlayerLayer.isHoldingPaperOverhead(player)) {
-            // Classic Gulliver pose: both arms raised overhead holding the paper sheet
-            float sway = !player.onGround() ? Mth.sin(ageInTicks * 0.25F) * 0.08F : 0.0F;
-            this.rightArm.xRot = (float) -Math.PI + 0.12F;
-            this.leftArm.xRot = (float) -Math.PI + 0.12F;
-            this.rightArm.zRot = -0.18F + sway;
-            this.leftArm.zRot = 0.18F + sway;
+            // Both arms raised straight up so hands directly grip the overhead paper sheet
+            float sway = !player.onGround() ? Mth.sin(ageInTicks * 0.25F) * 0.06F : 0.0F;
+            this.rightArm.xRot = (float) -Math.PI + 0.08F;
+            this.leftArm.xRot = (float) -Math.PI + 0.08F;
+            this.rightArm.zRot = -0.14F + sway;
+            this.leftArm.zRot = 0.14F + sway;
             this.rightArm.yRot = 0.0F;
             this.leftArm.yRot = 0.0F;
         } else if (GulliverPlayerLayer.isClimbingWithSlime(player)) {
@@ -56,6 +64,22 @@ public abstract class HumanoidModelMixin<T extends LivingEntity> {
             this.leftArm.xRot = -1.75F - climbWave;
             this.rightArm.zRot = 0.12F;
             this.leftArm.zRot = -0.12F;
+        }
+
+        if (GulliverPlayerLayer.isOnLilyPadRaft(player)) {
+            // Surf/raft balancing stance instead of walking leg swing on water
+            float wave = Mth.sin(ageInTicks * 0.16F) * 0.05F;
+            this.rightLeg.xRot = 0.06F;
+            this.leftLeg.xRot = -0.06F;
+            this.rightLeg.zRot = 0.07F;
+            this.leftLeg.zRot = -0.07F;
+
+            if (!GulliverPlayerLayer.isHoldingPaperOverhead(player)) {
+                this.rightArm.xRot = this.rightArm.xRot * 0.25F;
+                this.leftArm.xRot = this.leftArm.xRot * 0.25F;
+                this.rightArm.zRot = 0.24F + wave;
+                this.leftArm.zRot = -0.24F - wave;
+            }
         }
     }
 }
