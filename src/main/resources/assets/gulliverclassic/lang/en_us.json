@@ -1,0 +1,14 @@
+{
+  "effect.gulliverclassic.embiggening": "Embiggening",
+  "effect.gulliverclassic.minifying": "Minifying",
+
+  "item.minecraft.potion.effect.embiggening": "Potion of Embiggening",
+  "item.minecraft.splash_potion.effect.embiggening": "Splash Potion of Embiggening",
+  "item.minecraft.lingering_potion.effect.embiggening": "Lingering Potion of Embiggening",
+  "item.minecraft.tipped_arrow.effect.embiggening": "Arrow of Embiggening",
+
+  "item.minecraft.potion.effect.minifying": "Potion of Minifying",
+  "item.minecraft.splash_potion.effect.minifying": "Splash Potion of Minifying",
+  "item.minecraft.lingering_potion.effect.minifying": "Lingering Potion of Minifying",
+  "item.minecraft.tipped_arrow.effect.minifying": "Arrow of Minifying"
+}
