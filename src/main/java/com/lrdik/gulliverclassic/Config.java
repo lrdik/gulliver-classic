@@ -49,6 +49,18 @@ public final class Config {
             .comment("Allow giant players (scale >= 2.0) to sneak + right-click smaller mobs with an empty hand to pick them up, and left-click to throw them. (Frozen/disabled by default for now)")
             .define("enableGiantGrabThrow", false);
 
+    public static final ModConfigSpec.BooleanValue ENABLE_TINY_PREDATORS = BUILDER
+            .comment("Untamed cats, ocelots, foxes, and chickens hunt tiny players (scale <= 0.5).")
+            .define("enableTinyPredators", true);
+
+    public static final ModConfigSpec.BooleanValue ENABLE_TINY_GRASS_STEALTH = BUILDER
+            .comment("Tiny players (scale <= 0.5) become much harder for mobs to detect when hiding in grass, ferns, flowers, or crops.")
+            .define("enableTinyGrassStealth", true);
+
+    public static final ModConfigSpec.BooleanValue ENABLE_TINY_WOOL_SLEEP = BUILDER
+            .comment("Tiny players (scale <= 0.5) cannot use huge regular beds, and instead sleep on wool blocks or carpets.")
+            .define("enableTinyWoolSleep", true);
+
     public static final ModConfigSpec SPEC = BUILDER.build();
 
     private Config() {
