@@ -7,6 +7,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -22,6 +23,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CampfireBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -391,14 +393,81 @@ public final class GulliverEvents {
         if (!Config.ENABLE_LILY_PAD_RAFT.get()) {
             return;
         }
-        if (!isHolding(player, Items.LILY_PAD) || !player.isInWater()) {
+
+        Level level = player.level();
+        boolean holdingLilyPad = isHolding(player, Items.LILY_PAD);
+
+        if (!holdingLilyPad) {
+            // Without a lily pad, water is heavy and hard to swim in when tiny
+            if (player.isInWater() && !player.isSwimming()) {
+                Vec3 motion = player.getDeltaMovement();
+                player.setDeltaMovement(
+                        motion.x * 0.88D,
+                        motion.y - 0.012D,
+                        motion.z * 0.88D
+                );
+            }
+            return;
+        }
+
+        BlockPos currPos = BlockPos.containing(player.getX(), player.getY(), player.getZ());
+        FluidState currFluid = level.getFluidState(currPos);
+        BlockPos belowPos = currPos.below();
+        FluidState belowFluid = level.getFluidState(belowPos);
+
+        double surfaceY = Double.NaN;
+        if (currFluid.is(FluidTags.WATER)) {
+            if (level.getFluidState(currPos.above()).is(FluidTags.WATER)) {
+                // Deep underwater: rise smoothly toward the surface
+                Vec3 motion = player.getDeltaMovement();
+                player.setDeltaMovement(motion.x, Math.min(motion.y + 0.06D, 0.14D), motion.z);
+                return;
+            }
+            surfaceY = currPos.getY() + currFluid.getHeight(level, currPos);
+        } else if (belowFluid.is(FluidTags.WATER)) {
+            double belowSurface = belowPos.getY() + belowFluid.getHeight(level, belowPos);
+            if (player.getY() <= belowSurface + 0.18D) {
+                surfaceY = belowSurface;
+            }
+        }
+
+        if (Double.isNaN(surfaceY)) {
             return;
         }
 
         Vec3 motion = player.getDeltaMovement();
-        // Float gently up toward the water surface and paddle faster horizontally
-        double targetY = Math.max(motion.y, 0.06D);
-        player.setDeltaMovement(motion.x * 1.08D, targetY, motion.z * 1.08D);
+        // Allow player to jump off the raft onto shore
+        if (motion.y > 0.15D) {
+            return;
+        }
+
+        double diff = surfaceY - player.getY();
+        double nextY;
+        if (diff > 0.03D) {
+            // Gently buoy up to the exact water surface without overshooting
+            nextY = Mth.clamp(diff * 0.45D, 0.02D, 0.14D);
+        } else if (diff < -0.05D) {
+            // Settle gently onto the water surface
+            nextY = Math.max(motion.y, -0.04D);
+        } else {
+            // Locked smoothly on the water surface like standing on a raft
+            nextY = 0.0D;
+            player.setPos(player.getX(), surfaceY, player.getZ());
+        }
+
+        // Smooth raft glide speed with cap
+        double horizSpeed = Math.hypot(motion.x, motion.z);
+        double vx = motion.x;
+        double vz = motion.z;
+        if (horizSpeed > 0.005D && horizSpeed < 0.22D) {
+            double boost = Math.min(1.06D, 0.22D / horizSpeed);
+            vx *= boost;
+            vz *= boost;
+        }
+
+        player.setDeltaMovement(vx, nextY, vz);
+        player.setOnGround(true);
+        player.resetFallDistance();
     }
 
     private static boolean isHolding(Player player, Item item) {
