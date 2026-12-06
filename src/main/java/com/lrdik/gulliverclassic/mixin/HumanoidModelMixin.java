@@ -49,8 +49,11 @@ public abstract class HumanoidModelMixin<T extends LivingEntity> {
         }
 
         if (GulliverPlayerLayer.isHoldingPaperOverhead(player)) {
-            // Both arms raised straight up so hands directly grip the overhead paper sheet
+            // Stretch both arms ~2.5 pixels higher so the overhead paper clears the head/hat cleanly
+            float stretchedY = player.isCrouching() ? 2.7F : -0.5F;
             float sway = !player.onGround() ? Mth.sin(ageInTicks * 0.25F) * 0.06F : 0.0F;
+            this.rightArm.y = stretchedY;
+            this.leftArm.y = stretchedY;
             this.rightArm.xRot = (float) -Math.PI + 0.08F;
             this.leftArm.xRot = (float) -Math.PI + 0.08F;
             this.rightArm.zRot = -0.14F + sway;
@@ -58,12 +61,14 @@ public abstract class HumanoidModelMixin<T extends LivingEntity> {
             this.rightArm.yRot = 0.0F;
             this.leftArm.yRot = 0.0F;
         } else if (GulliverPlayerLayer.isClimbingWithSlime(player)) {
-            // Wall-climbing arm animation while holding a slimeball
-            float climbWave = Mth.sin(ageInTicks * 0.45F) * 0.55F;
-            this.rightArm.xRot = -1.75F + climbWave;
-            this.leftArm.xRot = -1.75F - climbWave;
+            // Alternating wall-climbing arm strokes (steady grip when holding Shift)
+            float climbWave = player.isShiftKeyDown() ? 0.0F : Mth.sin(ageInTicks * 0.55F) * 0.60F;
+            this.rightArm.xRot = -1.85F + climbWave;
+            this.leftArm.xRot = -1.85F - climbWave;
             this.rightArm.zRot = 0.12F;
             this.leftArm.zRot = -0.12F;
+            this.rightArm.yRot = 0.0F;
+            this.leftArm.yRot = 0.0F;
         }
 
         if (GulliverPlayerLayer.isOnLilyPadRaft(player)) {
@@ -74,7 +79,7 @@ public abstract class HumanoidModelMixin<T extends LivingEntity> {
             this.rightLeg.zRot = 0.07F;
             this.leftLeg.zRot = -0.07F;
 
-            if (!GulliverPlayerLayer.isHoldingPaperOverhead(player)) {
+            if (!GulliverPlayerLayer.isHoldingPaperOverhead(player) && !GulliverPlayerLayer.isClimbingWithSlime(player)) {
                 this.rightArm.xRot = this.rightArm.xRot * 0.25F;
                 this.leftArm.xRot = this.leftArm.xRot * 0.25F;
                 this.rightArm.zRot = 0.24F + wave;

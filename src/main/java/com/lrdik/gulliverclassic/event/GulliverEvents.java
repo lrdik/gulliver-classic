@@ -2,7 +2,6 @@ package com.lrdik.gulliverclassic.event;
 
 import com.lrdik.gulliverclassic.Config;
 import com.lrdik.gulliverclassic.command.SizeCommand;
-import com.lrdik.gulliverclassic.mixin.LivingEntityAccessor;
 import com.lrdik.gulliverclassic.size.SizeManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.sounds.SoundEvents;
@@ -454,14 +453,13 @@ public final class GulliverEvents {
         }
 
         Vec3 motion = player.getDeltaMovement();
-        boolean wantsJump = ((LivingEntityAccessor) player).gulliverclassic$isJumping();
-        if (wantsJump) {
-            // Hop off the lily pad raft (e.g. onto shore)
-            player.setDeltaMovement(motion.x, 0.28D, motion.z);
+        // Disable jumping on a floating lily pad leaf
+        player.setJumping(false);
+
+        // Smoothly glide/step off the lily pad onto an adjacent shore block (water is ~0.11 below shore)
+        if (player.horizontalCollision) {
+            player.setDeltaMovement(motion.x, 0.16D, motion.z);
             player.resetFallDistance();
-            return;
-        }
-        if (motion.y > 0.16D) {
             return;
         }
 
@@ -473,7 +471,7 @@ public final class GulliverEvents {
         if (diff > 0.03D) {
             nextY = Mth.clamp(diff * 0.40D, 0.015D, 0.12D);
         } else if (diff < -0.04D) {
-            nextY = Math.max(motion.y, -0.035D);
+            nextY = Math.max(Math.min(motion.y, 0.02D), -0.035D);
         } else {
             nextY = 0.0D;
             player.setPos(player.getX(), targetSurfaceY, player.getZ());

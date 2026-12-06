@@ -24,6 +24,7 @@ import net.minecraft.world.level.Level;
 public class GulliverPlayerLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
     public static final ItemStack PAPER_STACK = new ItemStack(Items.PAPER);
     public static final ItemStack LILY_PAD_STACK = new ItemStack(Items.LILY_PAD);
+    public static final ItemStack SLIME_BALL_STACK = new ItemStack(Items.SLIME_BALL);
 
     public GulliverPlayerLayer(RenderLayerParent<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> renderer) {
         super(renderer);
@@ -48,13 +49,12 @@ public class GulliverPlayerLayer extends RenderLayer<AbstractClientPlayer, Playe
 
         var itemRenderer = Minecraft.getInstance().getItemRenderer();
 
-        // Paper parachute resting directly on the palms/fingertips of both raised hands
+        // Paper parachute resting directly on the stretched hands, ~2.5 pixels above the head/hat
         if (isHoldingPaperOverhead(player)) {
             poseStack.pushPose();
-            // Shoulder pivot is Y = 0.125F, raised arm length is 0.625F -> fingertips are at Y = -0.48F
             float sway = !player.onGround() ? Mth.sin(ageInTicks * 0.25F) * 4.5F : 0.0F;
             float crouchOffset = player.isCrouching() ? 0.20F : 0.0F;
-            poseStack.translate(0.0F, -0.48F + crouchOffset, 0.0F);
+            poseStack.translate(0.0F, -0.64F + crouchOffset, 0.0F);
             poseStack.mulPose(Axis.ZP.rotationDegrees(sway));
             poseStack.mulPose(Axis.XP.rotationDegrees(-90.0F));
             poseStack.scale(1.55F, 1.55F, 1.55F);
@@ -76,7 +76,6 @@ public class GulliverPlayerLayer extends RenderLayer<AbstractClientPlayer, Playe
         // Lily pad raft rendered flat right under the soles of the feet, above the water plane
         if (isOnLilyPadRaft(player)) {
             poseStack.pushPose();
-            // Compensate for vanilla crouch render offset (-0.125 world -> ~0.20 model) and keep above water surface
             float feetY = player.isCrouching() ? 1.22F : 1.42F;
             float waveRoll = Mth.sin(ageInTicks * 0.16F) * 2.5F;
             float wavePitch = Mth.cos(ageInTicks * 0.13F) * 2.0F;
@@ -112,8 +111,7 @@ public class GulliverPlayerLayer extends RenderLayer<AbstractClientPlayer, Playe
         return Config.ENABLE_SLIME_CLIMBING.get()
                 && SizeManager.isTiny(player)
                 && isHolding(player, Items.SLIME_BALL)
-                && player.horizontalCollision
-                && !player.onGround();
+                && player.horizontalCollision;
     }
 
     public static boolean isOnLilyPadRaft(Player player) {
