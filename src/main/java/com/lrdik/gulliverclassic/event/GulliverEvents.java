@@ -205,17 +205,14 @@ public final class GulliverEvents {
             return;
         }
 
-        boolean moving = living.getDeltaMovement().horizontalDistanceSqr() >= 0.002D;
-        if (!moving) {
-            return;
-        }
-
-        if (Config.ENABLE_GIANT_STOMPING.get() && living.tickCount % 5 == 0) {
-            handleGiantStomping(living);
-        }
-
         if (Config.ENABLE_GIANT_TRAMPLING.get() && living.tickCount % 4 == 0) {
             handleGiantTrampling(living);
+        }
+
+        boolean moving = living.walkDist > living.walkDistO + 0.01F
+                || living.getDeltaMovement().horizontalDistanceSqr() >= 0.002D;
+        if (Config.ENABLE_GIANT_STOMPING.get() && moving && living.tickCount % 5 == 0) {
+            handleGiantStomping(living);
         }
     }
 
@@ -252,20 +249,22 @@ public final class GulliverEvents {
         int maxX = Mth.floor(box.maxX - 0.05D);
         int minZ = Mth.floor(box.minZ + 0.05D);
         int maxZ = Mth.floor(box.maxZ - 0.05D);
-        int feetY = Mth.floor(box.minY);
+        // +0.1D handles 15/16-height blocks like farmland so plantY is always the crop/grass above and belowY is the ground block
+        int plantY = Mth.floor(box.minY + 0.1D);
+        int belowY = plantY - 1;
 
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int x = minX; x <= maxX; x++) {
             for (int z = minZ; z <= maxZ; z++) {
                 // Soft vegetation at feet level
-                pos.set(x, feetY, z);
+                pos.set(x, plantY, z);
                 BlockState feetState = level.getBlockState(pos);
                 if (isTrampleablePlant(feetState)) {
                     level.destroyBlock(pos, true, giant);
                 }
 
                 // Farmland directly beneath feet
-                pos.set(x, feetY - 1, z);
+                pos.set(x, belowY, z);
                 BlockState belowState = level.getBlockState(pos);
                 if (belowState.is(Blocks.FARMLAND)) {
                     level.setBlock(pos, Blocks.DIRT.defaultBlockState(), Block.UPDATE_ALL);
