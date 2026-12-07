@@ -4,6 +4,7 @@ import com.lrdik.gulliverclassic.Config;
 import com.lrdik.gulliverclassic.ai.HuntTinyPlayerGoal;
 import com.lrdik.gulliverclassic.command.SizeCommand;
 import com.lrdik.gulliverclassic.size.SizeManager;
+import com.lrdik.gulliverclassic.sound.GulliverSounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -38,6 +39,7 @@ import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.event.PlayLevelSoundEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingEvent;
@@ -57,6 +59,16 @@ public final class GulliverEvents {
     @SubscribeEvent
     public void onRegisterCommands(RegisterCommandsEvent event) {
         SizeCommand.register(event.getDispatcher());
+    }
+
+    @SubscribeEvent
+    public void onPlaySoundAtEntity(PlayLevelSoundEvent.AtEntity event) {
+        GulliverSounds.handleSoundAtEntity(event);
+    }
+
+    @SubscribeEvent
+    public void onPlaySoundAtPosition(PlayLevelSoundEvent.AtPosition event) {
+        GulliverSounds.handleSoundAtPosition(event);
     }
 
     @SubscribeEvent
@@ -302,10 +314,12 @@ public final class GulliverEvents {
         }
 
         if (!entity.level().isClientSide()
-                && Config.ENABLE_GIANT_TRAMPLING.get()
                 && SizeManager.isGiant(entity)
-                && event.getDistance() >= 2.0F) {
-            handleGiantTrampling(entity);
+                && event.getDistance() >= 1.5F) {
+            GulliverSounds.playGiantLanding(entity, event.getDistance());
+            if (Config.ENABLE_GIANT_TRAMPLING.get() && event.getDistance() >= 2.0F) {
+                handleGiantTrampling(entity);
+            }
         }
     }
 
@@ -361,6 +375,8 @@ public final class GulliverEvents {
         if (!SizeManager.isGiant(living) || !living.onGround()) {
             return;
         }
+
+        GulliverSounds.tickGiantFootstep(living);
 
         if (Config.ENABLE_GIANT_TRAMPLING.get() && living.tickCount % 4 == 0) {
             handleGiantTrampling(living);
@@ -536,6 +552,9 @@ public final class GulliverEvents {
                     motion.z + look.z * horizontalBoost
             );
             player.resetFallDistance();
+            if (player.tickCount % 16 == 0) {
+                GulliverSounds.playPaperUpdraftRustle(player);
+            }
         } else if (motion.y < -0.08D) {
             player.setDeltaMovement(
                     motion.x + look.x * horizontalBoost,
@@ -596,6 +615,9 @@ public final class GulliverEvents {
             // Actively pushing into the wall climbs steadily upward
             player.setDeltaMovement(motion.x * 0.70D, 0.036D, motion.z * 0.70D);
             player.resetFallDistance();
+            if (player.tickCount % 14 == 0) {
+                GulliverSounds.playTinySlimeSquish(player);
+            }
         }
     }
 

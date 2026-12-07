@@ -2,12 +2,16 @@
 
 A classic **Gulliver's Mod** reimagining for **Minecraft 1.21.1 (NeoForge)** — shrink down to 1/8 size or grow up to 8x size with classic vanilla item interactions and survival mechanics.
 
-## Features (v0.4.0)
+## Features (v0.5.0)
 - **Size Potions & Effects** (with custom icons, Splash, Lingering & Tipped Arrows):
   - **Potion of Embiggening**: Brewed from Awkward Potion + Red Mushroom (`2x` / `4x`).
   - **Potion of Minifying**: Brewed from Awkward Potion + Brown Mushroom (`0.5x` / `0.25x`).
   - Opposite size effects cleanly cancel each other out.
 - **Smooth Growth & Shrinking**: Log-space animated transitions when drinking potions or running `/size`.
+- **Size-Scaled Audio & Mass (`v0.5.0`)**:
+  - Dynamic pitch & volume scaling for voices, hurt/death sounds, eating, drinking, and footsteps (squeaky high for tiny entities, deep bass for giants).
+  - Heavy booming footsteps, ground block dust rings, landing shockwave puffs, and subtle decaying camera rumble when giants walk or land nearby.
+  - Subtle audio cues for tiny slimeball wall climbing and paper thermal updrafts.
 - **Command**: `/size <scale> [targets]`, `/size get [target]`, `/size reset [targets]` (supports `0.125x` – `8.0x`).
 - **Dynamic Attribute Scaling**: Scale, step height, interaction reach, movement speed, jump strength, safe fall distance, attack damage & knockback all scale smoothly with size.
 - **Tiny Survival Mechanics** (scale `<= 0.5x`):

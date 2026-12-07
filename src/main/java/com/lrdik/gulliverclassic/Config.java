@@ -57,6 +57,18 @@ public final class Config {
             .comment("Tiny players (scale <= 0.5) cannot use huge regular beds, and instead sleep on wool blocks or carpets.")
             .define("enableTinyWoolSleep", true);
 
+    public static final ModConfigSpec.BooleanValue ENABLE_SIZE_SOUNDS = BUILDER
+            .comment("Scale entity voice, footstep, eating, and hurt sound pitch & volume based on entity size.")
+            .define("enableSizeSounds", true);
+
+    public static final ModConfigSpec.BooleanValue ENABLE_GIANT_FOOTSTEPS = BUILDER
+            .comment("Giants (scale >= 2.0) produce deep booming footsteps, landing thuds, and ground dust particles.")
+            .define("enableGiantFootsteps", true);
+
+    public static final ModConfigSpec.BooleanValue ENABLE_GIANT_CAMERA_SHAKE = BUILDER
+            .comment("Subtle camera rumble when a giant walks or lands nearby.")
+            .define("enableGiantCameraShake", true);
+
     public static final ModConfigSpec SPEC = BUILDER.build();
 
     private Config() {

@@ -1,7 +1,9 @@
 package com.lrdik.gulliverclassic.client;
 
+import com.lrdik.gulliverclassic.Config;
 import com.lrdik.gulliverclassic.GulliverClassic;
 import com.lrdik.gulliverclassic.event.GulliverEvents;
+import com.lrdik.gulliverclassic.size.SizeManager;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.Camera;
@@ -18,6 +20,7 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.phys.Vec3;
@@ -25,12 +28,121 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.CalculateDetachedCameraDistanceEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.event.ViewportEvent;
 
 @EventBusSubscriber(modid = GulliverClassic.MODID, bus = EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)
 public final class GulliverClientGameEvents {
+    private static float shakeIntensity = 0.0F;
+    private static int shakeTicks = 0;
+    private static int shakeMaxTicks = 1;
+    private static boolean wasPlayerInAir = false;
+    private static float peakFallSpeed = 0.0F;
+
     private GulliverClientGameEvents() {
+    }
+
+    private static void triggerCameraShake(float intensity, int durationTicks) {
+        if (!Config.ENABLE_GIANT_CAMERA_SHAKE.get()) {
+            return;
+        }
+        if (intensity >= shakeIntensity * ((float) shakeTicks / Math.max(1, shakeMaxTicks))) {
+            shakeIntensity = Mth.clamp(intensity, 0.0F, 2.8F);
+            shakeTicks = Math.max(1, durationTicks);
+            shakeMaxTicks = shakeTicks;
+        }
+    }
+
+    @SubscribeEvent
+    public static void onClientTickPost(ClientTickEvent.Post event) {
+        if (shakeTicks > 0) {
+            shakeTicks--;
+            if (shakeTicks == 0) {
+                shakeIntensity = 0.0F;
+            }
+        }
+
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer player = mc.player;
+        if (player == null || mc.level == null || !Config.ENABLE_GIANT_CAMERA_SHAKE.get()) {
+            wasPlayerInAir = false;
+            peakFallSpeed = 0.0F;
+            return;
+        }
+
+        // 1) Self giant footsteps & landing impact rumble
+        if (SizeManager.isGiant(player)) {
+            double scale = SizeManager.getCurrentScale(player);
+            if (!player.onGround() && !player.isInWater() && !player.getAbilities().flying) {
+                wasPlayerInAir = true;
+                peakFallSpeed = Math.max(peakFallSpeed, (float) Math.max(0.0D, -player.getDeltaMovement().y));
+            } else {
+                if (wasPlayerInAir && peakFallSpeed > 0.28F) {
+                    float impact = Mth.clamp(peakFallSpeed * 1.4F * (float) (scale / 3.0D), 0.45F, 2.5F);
+                    triggerCameraShake(impact, 9);
+                }
+                wasPlayerInAir = false;
+                peakFallSpeed = 0.0F;
+            }
+
+            if (player.onGround() && !player.isShiftKeyDown()) {
+                double strideDist = 1.15D * Math.sqrt(scale);
+                int prevStep = (int) Math.floor(player.walkDistO / strideDist);
+                int currStep = (int) Math.floor(player.walkDist / strideDist);
+                if (currStep > prevStep) {
+                    triggerCameraShake((float) Mth.clamp(0.16D + scale * 0.045D, 0.22D, 0.55D), 5);
+                }
+            }
+        } else {
+            wasPlayerInAir = false;
+            peakFallSpeed = 0.0F;
+        }
+
+        // 2) Nearby giant mob/player footsteps rumble (extra intense when you are tiny!)
+        if (player.tickCount % 2 == 0) {
+            var nearbyGiants = mc.level.getEntitiesOfClass(
+                    LivingEntity.class,
+                    player.getBoundingBox().inflate(24.0D),
+                    e -> e != player && e.isAlive() && e.onGround() && SizeManager.isGiant(e)
+            );
+            for (LivingEntity giant : nearbyGiants) {
+                double giantScale = SizeManager.getCurrentScale(giant);
+                double strideDist = 1.15D * Math.sqrt(giantScale);
+                int prevStep = (int) Math.floor(giant.walkDistO / strideDist);
+                int currStep = (int) Math.floor(giant.walkDist / strideDist);
+                if (currStep > prevStep) {
+                    double dist = Math.sqrt(player.distanceToSqr(giant));
+                    double maxRange = 10.0D + giantScale * 3.0D;
+                    if (dist < maxRange) {
+                        float falloff = (float) (1.0D - dist / maxRange);
+                        float selfTinyBoost = SizeManager.isTiny(player) ? 1.45F : 1.0F;
+                        triggerCameraShake((float) (0.28D + giantScale * 0.08D) * falloff * selfTinyBoost, 6);
+                    }
+                }
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onComputeCameraAngles(ViewportEvent.ComputeCameraAngles event) {
+        if (shakeTicks <= 0 || shakeIntensity <= 0.001F || !Config.ENABLE_GIANT_CAMERA_SHAKE.get()) {
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null) {
+            return;
+        }
+
+        float pt = (float) event.getPartialTick();
+        float progress = Math.max(0.0F, (shakeTicks - pt) / (float) shakeMaxTicks);
+        float amp = shakeIntensity * progress * progress;
+        float t = (mc.player.tickCount + pt) * 1.9F;
+
+        event.setPitch(event.getPitch() + Mth.sin(t * 2.3F) * amp * 1.15F);
+        event.setYaw(event.getYaw() + Mth.cos(t * 1.9F) * amp * 0.75F);
+        event.setRoll(event.getRoll() + Mth.sin(t * 2.7F) * amp * 1.35F);
     }
 
     @SubscribeEvent
