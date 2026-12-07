@@ -23,6 +23,26 @@ public final class ModAttachments {
                     .build()
     );
 
+    /**
+     * Normalized flight stamina (0.0 to 1.0) for flying mounts ridden by tiny players.
+     */
+    public static final Supplier<AttachmentType<Double>> FLIGHT_STAMINA = ATTACHMENT_TYPES.register(
+            "flight_stamina",
+            () -> AttachmentType.builder(() -> 1.0D)
+                    .serialize(Codec.DOUBLE)
+                    .build()
+    );
+
+    /**
+     * True when a flying mount has fully depleted its stamina and must rest on the ground to >= 30%.
+     */
+    public static final Supplier<AttachmentType<Boolean>> FLIGHT_EXHAUSTED = ATTACHMENT_TYPES.register(
+            "flight_exhausted",
+            () -> AttachmentType.builder(() -> Boolean.FALSE)
+                    .serialize(Codec.BOOL)
+                    .build()
+    );
+
     private ModAttachments() {
     }
 }

@@ -3,6 +3,7 @@ package com.lrdik.gulliverclassic.event;
 import com.lrdik.gulliverclassic.Config;
 import com.lrdik.gulliverclassic.ai.HuntTinyPlayerGoal;
 import com.lrdik.gulliverclassic.command.SizeCommand;
+import com.lrdik.gulliverclassic.mount.MountController;
 import com.lrdik.gulliverclassic.size.SizeManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -377,7 +378,13 @@ public final class GulliverEvents {
 
     @SubscribeEvent
     public void onEntityTick(EntityTickEvent.Post event) {
-        if (!(event.getEntity() instanceof LivingEntity living) || living.level().isClientSide()) {
+        if (!(event.getEntity() instanceof LivingEntity living)) {
+            return;
+        }
+
+        MountController.tickPassiveStaminaRecovery(living);
+
+        if (living.level().isClientSide()) {
             return;
         }
 

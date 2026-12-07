@@ -1,10 +1,14 @@
 package com.lrdik.gulliverclassic.client;
 
+import com.lrdik.gulliverclassic.Config;
 import com.lrdik.gulliverclassic.GulliverClassic;
+import com.lrdik.gulliverclassic.mount.MountController;
+import com.lrdik.gulliverclassic.size.SizeManager;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -18,6 +22,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.Items;
@@ -28,6 +33,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.CalculateDetachedCameraDistanceEvent;
+import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 
@@ -401,5 +407,67 @@ public final class GulliverClientGameEvents {
         poseStack.popPose();
 
         bufferSource.endBatch();
+    }
+
+    /**
+     * Renders a sleek HUD flight stamina bar above the hotbar when riding a flying mount.
+     */
+    @SubscribeEvent
+    public static void onRenderGuiPost(RenderGuiEvent.Post event) {
+        if (Config.FLIGHT_STAMINA_SECONDS.get() <= 0.0D) {
+            return;
+        }
+
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.options.hideGui || mc.player == null || mc.player.isSpectator()) {
+            return;
+        }
+
+        if (!(mc.player.getVehicle() instanceof LivingEntity mount)
+                || !SizeManager.isTiny(mc.player)
+                || !MountController.isFlyingMount(mount)) {
+            return;
+        }
+
+        double stamina = MountController.getFlightStamina(mount);
+        boolean exhausted = MountController.isFlightExhausted(mount);
+        // Hide bar when resting on the ground at 100% stamina and not actively steering
+        if (stamina >= 0.999D && !exhausted && !MountController.canSteerMount(mount, mc.player)) {
+            return;
+        }
+
+        GuiGraphics gui = event.getGuiGraphics();
+        int barWidth = 92;
+        int barHeight = 5;
+        int x = (gui.guiWidth() - barWidth) / 2;
+        int y = gui.guiHeight() - 56;
+
+        // Outer frame & dark background
+        gui.fill(x - 1, y - 1, x + barWidth + 1, y + barHeight + 1, 0xCC101418);
+        gui.fill(x, y, x + barWidth, y + barHeight, 0xAA222830);
+
+        int fillWidth = Mth.clamp((int) Math.round(barWidth * stamina), 0, barWidth);
+        int fillColor;
+        if (exhausted) {
+            // Pulsing red while recovering to 30%
+            boolean pulse = (mc.player.tickCount / 5) % 2 == 0;
+            fillColor = pulse ? 0xFFE84A4A : 0xFFB03030;
+        } else if (stamina <= MountController.EXHAUSTION_RECOVERY_THRESHOLD) {
+            fillColor = 0xFFF09B32;
+        } else {
+            fillColor = 0xFF3CD894;
+        }
+
+        if (fillWidth > 0) {
+            gui.fill(x, y, x + fillWidth, y + barHeight, fillColor);
+            // Subtle top highlight stripe
+            gui.fill(x, y, x + fillWidth, y + 1, 0x44FFFFFF);
+        }
+
+        // 30% recovery threshold notch while exhausted
+        if (exhausted) {
+            int notchX = x + (int) Math.round(barWidth * MountController.EXHAUSTION_RECOVERY_THRESHOLD);
+            gui.fill(notchX, y - 1, notchX + 1, y + barHeight + 1, 0xEEFFFFFF);
+        }
     }
 }
