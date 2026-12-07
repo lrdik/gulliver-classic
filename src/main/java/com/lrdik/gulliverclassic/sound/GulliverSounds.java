@@ -14,6 +14,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -22,13 +23,13 @@ import net.neoforged.neoforge.event.PlayLevelSoundEvent;
 import java.util.List;
 
 /**
- * Handles size-based pitch/volume scaling for entity sounds, heavy giant footsteps + dust rings,
- * giant landing impacts, and subtle gadget audio cues.
+ * Handles size-based pitch/volume scaling for entity sounds, heavy bassy default giant footsteps + dust rings,
+ * giant landing impacts, and client-reliable gadget audio cues.
  */
 public final class GulliverSounds {
     private static final double EPSILON = 0.04D;
 
-    // Guard to avoid double-pitching our own custom giant thud / tiny squish sounds
+    // Guard to avoid double-pitching our own custom giant thud / tiny gadget sounds
     private static boolean playingCustomSound = false;
 
     private GulliverSounds() {
@@ -125,7 +126,8 @@ public final class GulliverSounds {
     }
 
     /**
-     * Triggers a deep booming footstep thud + ground dust particles whenever a giant completes a stride.
+     * Triggers a deep, coarse bass version of the block's default step/fall sound + ground dust ring
+     * whenever a giant completes a stride.
      */
     public static void tickGiantFootstep(LivingEntity giant) {
         if (!Config.ENABLE_GIANT_FOOTSTEPS.get() || !(giant.level() instanceof ServerLevel serverLevel)) {
@@ -143,37 +145,55 @@ public final class GulliverSounds {
             return;
         }
 
-        float volume = Mth.clamp((float) (0.35D + scale * 0.14D), 0.45F, 1.5F);
-        float pitch = Mth.clamp((float) (0.64D - scale * 0.025D), 0.44F, 0.62F);
+        BlockPos below = BlockPos.containing(giant.getX(), giant.getY() - 0.2D, giant.getZ());
+        BlockState state = serverLevel.getBlockState(below);
+        if (state.isAir()) {
+            return;
+        }
 
+        SoundType soundType = state.getSoundType(serverLevel, below, giant);
+        SoundSource source = giant instanceof Player ? SoundSource.PLAYERS : SoundSource.NEUTRAL;
+        float volume = Mth.clamp((float) (0.75D + scale * 0.16D), 0.85F, 1.9F);
+        float pitch = Mth.clamp((float) (0.56D - scale * 0.020D), 0.40F, 0.54F);
+
+        // Layer the block's natural step sound + its deeper fall thud for a heavy, gritty bass step
         playCustom(serverLevel, giant.getX(), giant.getY(), giant.getZ(),
-                SoundEvents.RAVAGER_STEP, giant instanceof Player ? SoundSource.PLAYERS : SoundSource.NEUTRAL,
-                volume, pitch);
+                soundType.getStepSound(), source, volume, pitch);
+        playCustom(serverLevel, giant.getX(), giant.getY(), giant.getZ(),
+                soundType.getFallSound(), source, volume * 0.65F, Math.max(0.38F, pitch - 0.06F));
 
-        spawnGroundDustRing(serverLevel, giant, scale, 8 + (int) (scale * 2), 0.35D * scale);
+        spawnGroundDustRing(serverLevel, giant, state, scale, 8 + (int) (scale * 2), 0.35D * scale);
     }
 
     /**
-     * Triggers a heavy booming impact thud + dust shockwave when a giant lands from a jump or fall.
+     * Triggers a heavy bass impact using the ground block's natural fall/break sounds + dust shockwave.
      */
     public static void playGiantLanding(LivingEntity giant, float fallDistance) {
         if (!Config.ENABLE_GIANT_FOOTSTEPS.get() || !(giant.level() instanceof ServerLevel serverLevel)) {
             return;
         }
 
+        BlockPos below = BlockPos.containing(giant.getX(), giant.getY() - 0.2D, giant.getZ());
+        BlockState state = serverLevel.getBlockState(below);
         double scale = SizeManager.getCurrentScale(giant);
-        float intensity = Mth.clamp(fallDistance / 4.0F, 0.5F, 2.0F);
-        float volume = Mth.clamp((float) ((0.65D + scale * 0.16D) * intensity), 0.7F, 2.2F);
-        float pitch = Mth.clamp((float) (0.56D - scale * 0.018D), 0.42F, 0.55F);
+        float intensity = Mth.clamp(fallDistance / 4.0F, 0.55F, 2.0F);
+        float volume = Mth.clamp((float) ((0.85D + scale * 0.18D) * intensity), 0.9F, 2.2F);
+        float pitch = Mth.clamp((float) (0.50D - scale * 0.016D), 0.38F, 0.48F);
         SoundSource source = giant instanceof Player ? SoundSource.PLAYERS : SoundSource.NEUTRAL;
 
-        playCustom(serverLevel, giant.getX(), giant.getY(), giant.getZ(),
-                SoundEvents.RAVAGER_STEP, source, volume, pitch);
-        playCustom(serverLevel, giant.getX(), giant.getY(), giant.getZ(),
-                SoundEvents.GENERIC_BIG_FALL, source, volume * 0.85F, pitch);
+        if (!state.isAir()) {
+            SoundType soundType = state.getSoundType(serverLevel, below, giant);
+            playCustom(serverLevel, giant.getX(), giant.getY(), giant.getZ(),
+                    soundType.getFallSound(), source, volume, pitch);
+            playCustom(serverLevel, giant.getX(), giant.getY(), giant.getZ(),
+                    soundType.getBreakSound(), source, volume * 0.45F, Math.max(0.38F, pitch - 0.05F));
+            int dustCount = (int) Mth.clamp((14 + scale * 4) * intensity, 14, 64);
+            spawnGroundDustRing(serverLevel, giant, state, scale, dustCount, 0.55D * scale);
+        }
 
-        int dustCount = (int) Mth.clamp((14 + scale * 4) * intensity, 14, 64);
-        spawnGroundDustRing(serverLevel, giant, scale, dustCount, 0.55D * scale);
+        playCustom(serverLevel, giant.getX(), giant.getY(), giant.getZ(),
+                SoundEvents.GENERIC_BIG_FALL, source, volume * 0.70F, pitch);
+
         serverLevel.sendParticles(
                 ParticleTypes.CAMPFIRE_COSY_SMOKE,
                 giant.getX(),
@@ -188,27 +208,35 @@ public final class GulliverSounds {
     }
 
     public static void playTinySlimeSquish(Player player) {
-        if (!Config.ENABLE_SIZE_SOUNDS.get() || !(player.level() instanceof ServerLevel serverLevel)) {
+        if (!Config.ENABLE_SIZE_SOUNDS.get() || !player.level().isClientSide()) {
             return;
         }
-        playCustom(serverLevel, player.getX(), player.getY(), player.getZ(),
-                SoundEvents.SLIME_SQUISH_SMALL, SoundSource.PLAYERS, 0.16F, 1.65F + player.getRandom().nextFloat() * 0.25F);
+        playLocalCustom(player, SoundEvents.SLIME_SQUISH_SMALL, 0.48F, 1.50F + player.getRandom().nextFloat() * 0.25F);
     }
 
-    public static void playPaperUpdraftRustle(Player player) {
-        if (!Config.ENABLE_SIZE_SOUNDS.get() || !(player.level() instanceof ServerLevel serverLevel)) {
+    public static void playPaperGlideRustle(Player player, boolean updraft) {
+        if (!Config.ENABLE_SIZE_SOUNDS.get() || !player.level().isClientSide()) {
             return;
         }
-        playCustom(serverLevel, player.getX(), player.getY(), player.getZ(),
-                SoundEvents.BOOK_PAGE_TURN, SoundSource.PLAYERS, 0.35F, 1.35F + player.getRandom().nextFloat() * 0.2F);
+        if (updraft) {
+            playLocalCustom(player, SoundEvents.PHANTOM_FLAP, 0.42F, 1.65F + player.getRandom().nextFloat() * 0.20F);
+        } else {
+            playLocalCustom(player, SoundEvents.BOOK_PAGE_TURN, 0.45F, 1.25F + player.getRandom().nextFloat() * 0.20F);
+        }
     }
 
-    private static void spawnGroundDustRing(ServerLevel level, LivingEntity giant, double scale, int count, double radius) {
-        BlockPos below = BlockPos.containing(giant.getX(), giant.getY() - 0.2D, giant.getZ());
-        BlockState state = level.getBlockState(below);
-        if (state.isAir()) {
+    public static void playLilyPadPaddle(Player player, boolean submerging) {
+        if (!Config.ENABLE_SIZE_SOUNDS.get() || !player.level().isClientSide()) {
             return;
         }
+        if (submerging) {
+            playLocalCustom(player, SoundEvents.GENERIC_SPLASH, 0.30F, 1.45F + player.getRandom().nextFloat() * 0.15F);
+        } else {
+            playLocalCustom(player, SoundEvents.GENERIC_SWIM, 0.32F, 1.50F + player.getRandom().nextFloat() * 0.20F);
+        }
+    }
+
+    private static void spawnGroundDustRing(ServerLevel level, LivingEntity giant, BlockState state, double scale, int count, double radius) {
         BlockParticleOption particle = new BlockParticleOption(ParticleTypes.BLOCK, state);
         level.sendParticles(
                 particle,
@@ -221,6 +249,24 @@ public final class GulliverSounds {
                 radius,
                 0.08D + scale * 0.015D
         );
+    }
+
+    private static void playLocalCustom(Player player, SoundEvent sound, float volume, float pitch) {
+        playingCustomSound = true;
+        try {
+            player.level().playLocalSound(
+                    player.getX(),
+                    player.getY(),
+                    player.getZ(),
+                    sound,
+                    SoundSource.PLAYERS,
+                    volume,
+                    pitch,
+                    false
+            );
+        } finally {
+            playingCustomSound = false;
+        }
     }
 
     private static void playCustom(

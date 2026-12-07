@@ -552,8 +552,8 @@ public final class GulliverEvents {
                     motion.z + look.z * horizontalBoost
             );
             player.resetFallDistance();
-            if (player.tickCount % 16 == 0) {
-                GulliverSounds.playPaperUpdraftRustle(player);
+            if (player.tickCount % 12 == 0) {
+                GulliverSounds.playPaperGlideRustle(player, true);
             }
         } else if (motion.y < -0.08D) {
             player.setDeltaMovement(
@@ -562,6 +562,9 @@ public final class GulliverEvents {
                     motion.z + look.z * horizontalBoost
             );
             player.resetFallDistance();
+            if (player.tickCount % 22 == 0) {
+                GulliverSounds.playPaperGlideRustle(player, false);
+            }
         }
     }
 
@@ -611,11 +614,14 @@ public final class GulliverEvents {
                     motion.z * 0.72D + suctionZ
             );
             player.resetFallDistance();
+            if (motion.horizontalDistanceSqr() > 0.0005D && player.tickCount % 12 == 0) {
+                GulliverSounds.playTinySlimeSquish(player);
+            }
         } else if (player.horizontalCollision) {
             // Actively pushing into the wall climbs steadily upward
             player.setDeltaMovement(motion.x * 0.70D, 0.036D, motion.z * 0.70D);
             player.resetFallDistance();
-            if (player.tickCount % 14 == 0) {
+            if (player.tickCount % 11 == 0) {
                 GulliverSounds.playTinySlimeSquish(player);
             }
         }
@@ -658,6 +664,9 @@ public final class GulliverEvents {
                     motion.z * 0.68D
             );
             player.resetFallDistance();
+            if (player.tickCount % 16 == 0) {
+                GulliverSounds.playLilyPadPaddle(player, true);
+            }
             return;
         }
 
@@ -717,6 +726,10 @@ public final class GulliverEvents {
         player.setDeltaMovement(vx, nextY, vz);
         player.setOnGround(false);
         player.resetFallDistance();
+
+        if (speed > 0.015D && player.tickCount % 16 == 0) {
+            GulliverSounds.playLilyPadPaddle(player, false);
+        }
     }
 
     private static boolean isHolding(Player player, Item item) {
