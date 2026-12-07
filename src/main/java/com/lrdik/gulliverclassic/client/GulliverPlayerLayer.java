@@ -1,6 +1,7 @@
 package com.lrdik.gulliverclassic.client;
 
 import com.lrdik.gulliverclassic.Config;
+import com.lrdik.gulliverclassic.event.GulliverEvents;
 import com.lrdik.gulliverclassic.size.SizeManager;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
@@ -73,12 +74,18 @@ public class GulliverPlayerLayer extends RenderLayer<AbstractClientPlayer, Playe
             poseStack.popPose();
         }
 
-        // Lily pad raft rendered flat right under the soles of the feet, above the water plane
+        // Lily pad raft rendered flat right under the soles of the feet with paddling & wave tilt
         if (isOnLilyPadRaft(player)) {
             poseStack.pushPose();
+            double dx = player.getX() - player.xo;
+            double dz = player.getZ() - player.zo;
+            float speedFactor = (float) Mth.clamp(Math.hypot(dx, dz) * 18.0D, 0.0D, 1.0D);
+
             float feetY = player.isCrouching() ? 1.22F : 1.42F;
-            float waveRoll = Mth.sin(ageInTicks * 0.16F) * 2.5F;
-            float wavePitch = Mth.cos(ageInTicks * 0.13F) * 2.0F;
+            float waveRoll = Mth.sin(ageInTicks * (0.16F + speedFactor * 0.14F)) * (2.5F + speedFactor * 3.5F);
+            float submergeTilt = player.isShiftKeyDown() ? 6.0F : -speedFactor * 3.5F;
+            float wavePitch = Mth.cos(ageInTicks * 0.13F) * 2.0F + submergeTilt;
+
             poseStack.translate(0.0F, feetY, 0.0F);
             poseStack.mulPose(Axis.ZP.rotationDegrees(waveRoll));
             poseStack.mulPose(Axis.XP.rotationDegrees(-90.0F + wavePitch));
@@ -108,10 +115,16 @@ public class GulliverPlayerLayer extends RenderLayer<AbstractClientPlayer, Playe
     }
 
     public static boolean isClimbingWithSlime(Player player) {
-        return Config.ENABLE_SLIME_CLIMBING.get()
-                && SizeManager.isTiny(player)
-                && isHolding(player, Items.SLIME_BALL)
-                && player.horizontalCollision;
+        if (!Config.ENABLE_SLIME_CLIMBING.get()
+                || !SizeManager.isTiny(player)
+                || !isHolding(player, Items.SLIME_BALL)) {
+            return false;
+        }
+        if (player.horizontalCollision) {
+            return true;
+        }
+        // Keep wall-cling pose active when holding ONLY Shift against a wall in mid-air!
+        return player.isShiftKeyDown() && !player.onGround() && GulliverEvents.findClimbedWallNormal(player) != null;
     }
 
     public static boolean isOnLilyPadRaft(Player player) {

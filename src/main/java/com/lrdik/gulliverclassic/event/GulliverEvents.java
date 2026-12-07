@@ -3,9 +3,9 @@ package com.lrdik.gulliverclassic.event;
 import com.lrdik.gulliverclassic.Config;
 import com.lrdik.gulliverclassic.ai.HuntTinyPlayerGoal;
 import com.lrdik.gulliverclassic.command.SizeCommand;
-import com.lrdik.gulliverclassic.mount.MountController;
 import com.lrdik.gulliverclassic.size.SizeManager;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -22,8 +22,6 @@ import net.minecraft.world.entity.animal.Cat;
 import net.minecraft.world.entity.animal.Chicken;
 import net.minecraft.world.entity.animal.Fox;
 import net.minecraft.world.entity.animal.Ocelot;
-import net.minecraft.world.entity.animal.Parrot;
-import net.minecraft.world.entity.monster.Blaze;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.FishingHook;
@@ -42,7 +40,6 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
-import net.neoforged.neoforge.event.entity.EntityMountEvent;
 import net.neoforged.neoforge.event.entity.living.LivingEvent;
 import net.neoforged.neoforge.event.entity.living.LivingFallEvent;
 import net.neoforged.neoforge.event.entity.player.CanContinueSleepingEvent;
@@ -51,6 +48,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
@@ -69,7 +67,6 @@ public final class GulliverEvents {
 
         SizeManager.updateEntityScale(living);
 
-        // Attach tiny-prey hunting AI to small predators
         if (living instanceof Cat cat) {
             cat.goalSelector.addGoal(2, new HuntTinyPlayerGoal(cat, 1.30D, 2.5F, 10.0D, true));
         } else if (living instanceof Ocelot ocelot) {
@@ -86,7 +83,6 @@ public final class GulliverEvents {
         if (event.getEntity().level().isClientSide()) {
             return;
         }
-        // Keep base size across dimension travel; reset on death (classic Gulliver behavior)
         if (!event.isWasDeath()) {
             double oldBase = SizeManager.getBaseScale(event.getOriginal());
             SizeManager.setBaseScale(event.getEntity(), oldBase);
@@ -95,10 +91,6 @@ public final class GulliverEvents {
         }
     }
 
-    /**
-     * Tiny grass stealth: hiding in tall grass, ferns, flowers, or crops drastically reduces
-     * how far away monsters and predators can detect a tiny player.
-     */
     @SubscribeEvent
     public void onLivingVisibility(LivingEvent.LivingVisibilityEvent event) {
         if (!Config.ENABLE_TINY_GRASS_STEALTH.get()) {
@@ -112,9 +104,6 @@ public final class GulliverEvents {
         }
     }
 
-    /**
-     * Tiny wool/carpet sleeping & rejecting oversized vanilla beds.
-     */
     @SubscribeEvent
     public void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
         if (!Config.ENABLE_TINY_WOOL_SLEEP.get() || event.getHand() != InteractionHand.MAIN_HAND) {
@@ -130,7 +119,6 @@ public final class GulliverEvents {
         BlockPos pos = event.getPos();
         BlockState state = level.getBlockState(pos);
 
-        // Regular beds are way too big for a tiny player
         if (state.getBlock() instanceof BedBlock) {
             if (!level.isClientSide()) {
                 player.displayClientMessage(Component.translatable("message.gulliverclassic.bed_too_big"), true);
@@ -140,7 +128,6 @@ public final class GulliverEvents {
             return;
         }
 
-        // Empty-hand right-click (not sneaking) on Wool or Carpet -> sleep on top of it!
         if (isWoolSleepBlock(state) && player.getMainHandItem().isEmpty() && !player.isShiftKeyDown()) {
             if (player instanceof ServerPlayer serverPlayer) {
                 var result = serverPlayer.startSleepInBed(pos);
@@ -150,7 +137,6 @@ public final class GulliverEvents {
                     }
                 });
                 result.ifRight(unit -> {
-                    // Place the tiny player right on top of the carpet or wool block so they don't clip inside
                     double sleepY = state.is(BlockTags.WOOL_CARPETS) ? pos.getY() + 0.08D : pos.getY() + 1.02D;
                     serverPlayer.teleportTo(pos.getX() + 0.5D, sleepY, pos.getZ() + 0.5D);
                 });
@@ -190,7 +176,6 @@ public final class GulliverEvents {
             return;
         }
 
-        // Save respawn point on top of the wool/carpet
         player.setRespawnPosition(level.dimension(), sleepAirPos, player.getYRot(), true, true);
 
         if (level.isDay()) {
@@ -326,6 +311,10 @@ public final class GulliverEvents {
 
     @SubscribeEvent
     public void onEntityInteract(PlayerInteractEvent.EntityInteract event) {
+        if (!Config.ENABLE_GIANT_GRAB_THROW.get()) {
+            return;
+        }
+
         Player player = event.getEntity();
         if (!(event.getTarget() instanceof LivingEntity target)) {
             return;
@@ -334,23 +323,7 @@ public final class GulliverEvents {
         double playerScale = SizeManager.getCurrentScale(player);
         double targetScale = SizeManager.getCurrentScale(target);
 
-        // Tiny player + String -> ride larger mob
-        if (Config.ENABLE_STRING_RIDING.get()
-                && event.getItemStack().is(Items.STRING)
-                && SizeManager.isTiny(player)
-                && !player.isPassenger()
-                && targetScale >= playerScale * 1.5D) {
-            if (!player.level().isClientSide()) {
-                player.startRiding(target, true);
-            }
-            event.setCancellationResult(InteractionResult.sidedSuccess(player.level().isClientSide()));
-            event.setCanceled(true);
-            return;
-        }
-
-        // Giant player + Sneak + empty main hand -> pick up much smaller mob
-        if (Config.ENABLE_GIANT_GRAB_THROW.get()
-                && event.getHand() == InteractionHand.MAIN_HAND
+        if (event.getHand() == InteractionHand.MAIN_HAND
                 && player.isShiftKeyDown()
                 && player.getMainHandItem().isEmpty()
                 && SizeManager.isGiant(player)
@@ -367,50 +340,22 @@ public final class GulliverEvents {
     }
 
     @SubscribeEvent
-    public void onEntityMount(EntityMountEvent event) {
-        if (event.isDismounting()) {
-            Entity mounted = event.getEntityBeingMounted();
-            if (mounted instanceof Parrot || mounted instanceof Blaze) {
-                mounted.setNoGravity(false);
-            }
-        }
-    }
-
-    @SubscribeEvent
     public void onEntityTick(EntityTickEvent.Post event) {
-        if (!(event.getEntity() instanceof LivingEntity living)) {
-            return;
-        }
-
-        MountController.tickPassiveStaminaRecovery(living);
-
-        if (living.level().isClientSide()) {
+        if (!(event.getEntity() instanceof LivingEntity living) || living.level().isClientSide()) {
             return;
         }
 
         SizeManager.tickEntityScale(living);
 
-        if (living instanceof Mob mob) {
-            // Prevent a ridden mob (e.g. spider, phantom, chicken) from attacking the rider on its own back
-            if (mob.getTarget() != null && mob.hasPassenger(mob.getTarget())) {
-                mob.setTarget(null);
-            }
-
-            // Restore normal gravity if a Parrot/Blaze is no longer actively steered
-            if ((mob instanceof Parrot || mob instanceof Blaze) && mob.isNoGravity() && mob.getControllingPassenger() == null) {
-                mob.setNoGravity(false);
-            }
-
-            // Allow tiny players crouching in tall grass to shake off pursuing monsters
-            if (Config.ENABLE_TINY_GRASS_STEALTH.get()
-                    && mob.tickCount % 20 == 0
-                    && mob.getTarget() instanceof Player prey
-                    && SizeManager.isTiny(prey)
-                    && prey.isShiftKeyDown()
-                    && isHidingInVegetation(prey)
-                    && mob.distanceToSqr(prey) > 6.25D) {
-                mob.setTarget(null);
-            }
+        if (Config.ENABLE_TINY_GRASS_STEALTH.get()
+                && living instanceof Mob mob
+                && mob.tickCount % 20 == 0
+                && mob.getTarget() instanceof Player prey
+                && SizeManager.isTiny(prey)
+                && prey.isShiftKeyDown()
+                && isHidingInVegetation(prey)
+                && mob.distanceToSqr(prey) > 6.25D) {
+            mob.setTarget(null);
         }
 
         if (!SizeManager.isGiant(living) || !living.onGround()) {
@@ -426,6 +371,32 @@ public final class GulliverEvents {
         if (Config.ENABLE_GIANT_STOMPING.get() && moving && living.tickCount % 5 == 0) {
             handleGiantStomping(living);
         }
+    }
+
+    /**
+     * Returns a unit horizontal vector pointing into an adjacent solid wall block if the player is
+     * right against a wall, even when standing still or holding ONLY Shift with no WASD keys pressed.
+     */
+    @Nullable
+    public static Vec3 findClimbedWallNormal(Player player) {
+        Level level = player.level();
+        AABB box = player.getBoundingBox();
+        double probe = Math.max(0.035D, 0.09D * player.getScale());
+        double sumX = 0.0D;
+        double sumZ = 0.0D;
+
+        for (Direction dir : Direction.Plane.HORIZONTAL) {
+            AABB shifted = box.move(dir.getStepX() * probe, 0.0D, dir.getStepZ() * probe);
+            if (!level.noCollision(player, shifted)) {
+                sumX += dir.getStepX();
+                sumZ += dir.getStepZ();
+            }
+        }
+
+        if (sumX == 0.0D && sumZ == 0.0D) {
+            return null;
+        }
+        return new Vec3(sumX, 0.0D, sumZ).normalize();
     }
 
     private static boolean isWoolSleepBlock(BlockState state) {
@@ -580,10 +551,10 @@ public final class GulliverEvents {
         BlockPos.MutableBlockPos pos = player.blockPosition().mutable();
         for (int dy = 0; dy <= 8; dy++) {
             BlockState state = level.getBlockState(pos);
+            // Open flames & lava only (no updraft from solid magma blocks!)
             if (state.is(Blocks.FIRE)
                     || state.is(Blocks.SOUL_FIRE)
-                    || state.is(Blocks.LAVA)
-                    || state.is(Blocks.MAGMA_BLOCK)) {
+                    || state.is(Blocks.LAVA)) {
                 return true;
             }
             if ((state.is(Blocks.CAMPFIRE) || state.is(Blocks.SOUL_CAMPFIRE))
@@ -600,17 +571,32 @@ public final class GulliverEvents {
     }
 
     private static void handleSlimeClimbing(Player player) {
-        if (!Config.ENABLE_SLIME_CLIMBING.get()) {
+        if (!Config.ENABLE_SLIME_CLIMBING.get() || !isHolding(player, Items.SLIME_BALL)) {
             return;
         }
-        if (!isHolding(player, Items.SLIME_BALL) || !player.horizontalCollision) {
+
+        Vec3 wallNormal = findClimbedWallNormal(player);
+        if (wallNormal == null && !player.horizontalCollision) {
             return;
         }
 
         Vec3 motion = player.getDeltaMovement();
-        double climbY = player.isShiftKeyDown() ? 0.0D : 0.042D;
-        player.setDeltaMovement(motion.x * 0.65D, climbY, motion.z * 0.65D);
-        player.resetFallDistance();
+        if (player.isShiftKeyDown()) {
+            // Holding ONLY Shift sticks firmly to the wall without needing WASD pressed,
+            // while still allowing slow sideways crawling if A/D is pressed!
+            double suctionX = wallNormal != null ? wallNormal.x * 0.004D : 0.0D;
+            double suctionZ = wallNormal != null ? wallNormal.z * 0.004D : 0.0D;
+            player.setDeltaMovement(
+                    motion.x * 0.72D + suctionX,
+                    0.0D,
+                    motion.z * 0.72D + suctionZ
+            );
+            player.resetFallDistance();
+        } else if (player.horizontalCollision) {
+            // Actively pushing into the wall climbs steadily upward
+            player.setDeltaMovement(motion.x * 0.70D, 0.036D, motion.z * 0.70D);
+            player.resetFallDistance();
+        }
     }
 
     private static void handleLilyPadRaft(Player player) {
@@ -622,7 +608,6 @@ public final class GulliverEvents {
         boolean holdingLilyPad = isHolding(player, Items.LILY_PAD);
 
         if (!holdingLilyPad) {
-            // Without a lily pad, tiny players sink straight to the bottom and cannot swim up
             if (player.isInWater()) {
                 player.setSwimming(false);
                 Vec3 motion = player.getDeltaMovement();
@@ -646,9 +631,9 @@ public final class GulliverEvents {
             player.setSwimming(false);
             Vec3 motion = player.getDeltaMovement();
             player.setDeltaMovement(
-                    motion.x * 0.72D,
+                    motion.x * 0.68D,
                     Math.max(motion.y - 0.025D, -0.045D),
-                    motion.z * 0.72D
+                    motion.z * 0.68D
             );
             player.resetFallDistance();
             return;
@@ -658,7 +643,7 @@ public final class GulliverEvents {
         if (currFluid.is(FluidTags.WATER)) {
             if (level.getFluidState(currPos.above()).is(FluidTags.WATER)) {
                 Vec3 motion = player.getDeltaMovement();
-                player.setDeltaMovement(motion.x * 0.90D, Math.min(motion.y + 0.05D, 0.12D), motion.z * 0.90D);
+                player.setDeltaMovement(motion.x * 0.88D, Math.min(motion.y + 0.05D, 0.12D), motion.z * 0.88D);
                 player.resetFallDistance();
                 return;
             }
@@ -677,7 +662,6 @@ public final class GulliverEvents {
         Vec3 motion = player.getDeltaMovement();
         player.setJumping(false);
 
-        // Smoothly glide/step off the lily pad onto an adjacent shore block
         if (player.horizontalCollision) {
             player.setDeltaMovement(motion.x, 0.16D, motion.z);
             player.resetFallDistance();
@@ -697,9 +681,10 @@ public final class GulliverEvents {
             player.setPos(player.getX(), targetSurfaceY, player.getZ());
         }
 
-        double maxRaftSpeed = 0.085D;
-        double vx = motion.x * 0.95D;
-        double vz = motion.z * 0.95D;
+        // Slower, calmer lily pad leaf-paddling speed (~0.052 max)
+        double maxRaftSpeed = 0.052D;
+        double vx = motion.x * 0.90D;
+        double vz = motion.z * 0.90D;
         double speed = Math.hypot(vx, vz);
         if (speed > maxRaftSpeed) {
             double factor = maxRaftSpeed / speed;

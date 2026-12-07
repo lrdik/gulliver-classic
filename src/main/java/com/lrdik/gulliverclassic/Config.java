@@ -18,24 +18,12 @@ public final class Config {
             .define("smoothSizeTransitions", true);
 
     public static final ModConfigSpec.BooleanValue ENABLE_PAPER_GLIDING = BUILDER
-            .comment("Allow tiny players (scale <= 0.5) to glide by holding paper and catch thermal updrafts over fire/campfires.")
+            .comment("Allow tiny players (scale <= 0.5) to glide by holding paper and catch thermal updrafts over fire/campfires/lava.")
             .define("enablePaperGliding", true);
 
     public static final ModConfigSpec.BooleanValue ENABLE_SLIME_CLIMBING = BUILDER
-            .comment("Allow tiny players (scale <= 0.5) to climb walls while holding a slimeball.")
+            .comment("Allow tiny players (scale <= 0.5) to climb and cling to walls while holding a slimeball.")
             .define("enableSlimeClimbing", true);
-
-    public static final ModConfigSpec.BooleanValue ENABLE_STRING_RIDING = BUILDER
-            .comment("Allow tiny players (scale <= 0.5) to mount larger mobs by right-clicking them with string.")
-            .define("enableStringRiding", true);
-
-    public static final ModConfigSpec.BooleanValue ENABLE_MOUNT_STEERING = BUILDER
-            .comment("Allow tiny riders to steer any ridden mob (including 3D flight on bats/parrots/bees/phantoms, wall-climbing on spiders, and gliding on chickens) by holding string or the mob's favorite food.")
-            .define("enableMountSteering", true);
-
-    public static final ModConfigSpec.DoubleValue FLIGHT_STAMINA_SECONDS = BUILDER
-            .comment("Base flight stamina duration in seconds for ridden flying mobs before they tire and glide down to rest (0 = infinite).")
-            .defineInRange("flightStaminaSeconds", 15.0, 0.0, 120.0);
 
     public static final ModConfigSpec.BooleanValue ENABLE_FISHING_GRAPPLE = BUILDER
             .comment("Allow tiny players (scale <= 0.5) to use a fishing rod as a grappling hook.")

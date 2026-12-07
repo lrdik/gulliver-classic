@@ -1,15 +1,11 @@
 package com.lrdik.gulliverclassic.client;
 
-import com.lrdik.gulliverclassic.Config;
 import com.lrdik.gulliverclassic.GulliverClassic;
-import com.lrdik.gulliverclassic.mount.MountController;
-import com.lrdik.gulliverclassic.size.SizeManager;
-import com.mojang.blaze3d.systems.RenderSystem;
+import com.lrdik.gulliverclassic.event.GulliverEvents;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -19,40 +15,24 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemDisplayContext;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.CalculateDetachedCameraDistanceEvent;
-import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
-import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 
 @EventBusSubscriber(modid = GulliverClassic.MODID, bus = EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)
 public final class GulliverClientGameEvents {
-    private static final ResourceLocation WING_EMPTY = GulliverClassic.id("textures/gui/wing_empty.png");
-    private static final ResourceLocation WING_FULL = GulliverClassic.id("textures/gui/wing_full.png");
-    private static final ResourceLocation WING_HALF = GulliverClassic.id("textures/gui/wing_half.png");
-    private static final ResourceLocation WING_EXHAUSTED = GulliverClassic.id("textures/gui/wing_exhausted.png");
-    private static final ResourceLocation WING_EXHAUSTED_HALF = GulliverClassic.id("textures/gui/wing_exhausted_half.png");
-
     private GulliverClientGameEvents() {
     }
 
-    /**
-     * Keeps third-person camera at a comfortable viewing distance when tiny.
-     */
     @SubscribeEvent
     public static void onCalculateDetachedCameraDistance(CalculateDetachedCameraDistanceEvent event) {
         float scale = event.getEntityScalingFactor();
@@ -63,10 +43,10 @@ public final class GulliverClientGameEvents {
     }
 
     /**
-     * Renders body/world-anchored two-handed first-person animations for:
-     * 1) Holding the large Paper parachute overhead (fixed to body while head turns freely).
-     * 2) World-Y-anchored Slimeball wall climbing (hands stick to points on the block face).
-     * 3) Hiding the waist-level Lily Pad while standing on the Lily Pad raft.
+     * Renders custom two-handed first-person animations for:
+     * 1) Holding the large Paper parachute overhead (locked to body while head turns freely).
+     * 2) 2D block-anchored Slimeball wall climbing (vertical + left/right lateral stepping on the wall).
+     * 3) Balancing & water-paddling hands while drifting on the Lily Pad raft.
      */
     @SubscribeEvent
     public static void onRenderHand(RenderHandEvent event) {
@@ -105,8 +85,17 @@ public final class GulliverClientGameEvents {
             return;
         }
 
-        if (event.getItemStack().is(Items.LILY_PAD) && GulliverPlayerLayer.isOnLilyPadRaft(player)) {
+        if (GulliverPlayerLayer.isOnLilyPadRaft(player)) {
             event.setCanceled(true);
+            if (event.getHand() == InteractionHand.MAIN_HAND && !player.isInvisible()) {
+                renderFirstPersonLilyPadHands(
+                        event.getPoseStack(),
+                        event.getMultiBufferSource(),
+                        event.getPackedLight(),
+                        player,
+                        event.getPartialTick()
+                );
+            }
         }
     }
 
@@ -125,13 +114,10 @@ public final class GulliverClientGameEvents {
         float yawDiff = Mth.wrapDegrees(viewYaw - bodyYaw);
 
         poseStack.pushPose();
-        // Counter-rotate camera pitch & head yaw so arms stay anchored to the body overhead
-        // while only the player's head moves up/down/around!
         poseStack.mulPose(Axis.XP.rotationDegrees(pitch * 0.94F));
         poseStack.mulPose(Axis.YP.rotationDegrees(yawDiff * 0.85F));
         poseStack.mulPose(Axis.ZP.rotationDegrees(sway));
 
-        // Right arm: closer to center & slimmer so it matches the large overhead paper canopy
         poseStack.pushPose();
         poseStack.translate(0.18F, -0.10F, -0.36F);
         poseStack.mulPose(Axis.ZP.rotationDegrees(9.0F));
@@ -141,7 +127,6 @@ public final class GulliverClientGameEvents {
         renderCleanArm(poseStack, buffer, packedLight, player, true);
         poseStack.popPose();
 
-        // Left arm: closer to center & slimmer
         poseStack.pushPose();
         poseStack.translate(-0.18F, -0.10F, -0.36F);
         poseStack.mulPose(Axis.ZP.rotationDegrees(-9.0F));
@@ -151,7 +136,6 @@ public final class GulliverClientGameEvents {
         renderCleanArm(poseStack, buffer, packedLight, player, false);
         poseStack.popPose();
 
-        // Large overhead paper sheet (~2.6x scale) resting directly on both raised hands
         poseStack.pushPose();
         poseStack.translate(0.0F, 0.34F, -0.48F);
         poseStack.mulPose(Axis.XP.rotationDegrees(86.0F));
@@ -173,6 +157,12 @@ public final class GulliverClientGameEvents {
         poseStack.popPose();
     }
 
+    /**
+     * 2D wall-anchored Slimeball climbing:
+     * Calm 0.48-block cycle driven by BOTH vertical Y AND lateral X/Z position along the wall face!
+     * Moving up steps hands vertically; crawling left/right steps hands sideways across the block;
+     * holding ONLY Shift freezes both hands motionless on the block.
+     */
     private static void renderFirstPersonSlimeClimb(
             PoseStack poseStack,
             MultiBufferSource buffer,
@@ -181,79 +171,79 @@ public final class GulliverClientGameEvents {
             float partialTick,
             float pitch
     ) {
+        double px = Mth.lerp(partialTick, player.xo, player.getX());
         double py = Mth.lerp(partialTick, player.yo, player.getY());
-        double scale = Math.max(0.0625D, player.getScale());
+        double pz = Mth.lerp(partialTick, player.zo, player.getZ());
+
         float viewYaw = player.getViewYRot(partialTick);
-        float wallYaw = findClimbedWallYaw(player, partialTick);
+        Vec3 wallNormal = GulliverEvents.findClimbedWallNormal(player);
+        float wallYaw = wallNormal != null
+                ? (float) (Mth.atan2(-wallNormal.x, wallNormal.z) * Mth.RAD_TO_DEG)
+                : Mth.rotLerp(partialTick, player.yBodyRotO, player.yBodyRot);
         float yawDiff = Mth.wrapDegrees(viewYaw - wallYaw);
 
-        // Full 2-hand climb cycle driven strictly by actual world Y coordinate!
-        double worldCycle = 0.62D * scale;
-        float tRight = Mth.positiveModulo((float) (py / worldCycle), 1.0F);
-        float tLeft = Mth.positiveModulo(tRight + 0.5F, 1.0F);
+        // Project world position onto the wall's horizontal right-tangent vector
+        float wallRad = wallYaw * Mth.DEG_TO_RAD;
+        double wallRightX = -Mth.cos(wallRad);
+        double wallRightZ = -Mth.sin(wallRad);
+        double wallLateral = px * wallRightX + pz * wallRightZ;
 
-        float[] rightAnchor = computeWallAnchorOffset(tRight);
-        float[] leftAnchor = computeWallAnchorOffset(tLeft);
+        // Calm, unhurried 0.48-block cycle (~6.5x slower than before!) combining vertical & sideways crawl
+        final double verticalCycle = 0.48D;
+        final double lateralCycle = 0.40D;
+
+        float tVertR = Mth.positiveModulo((float) (py / verticalCycle), 1.0F);
+        float tVertL = Mth.positiveModulo(tVertR + 0.5F, 1.0F);
+
+        float tLatR = Mth.positiveModulo((float) (wallLateral / lateralCycle), 1.0F);
+        float tLatL = Mth.positiveModulo(tLatR + 0.5F, 1.0F);
+
+        // Determine whether vertical or lateral motion is dominant right now for the peel-off arc
+        double dyTick = Math.abs(player.getY() - player.yo);
+        double dLatTick = Math.abs((player.getX() - player.xo) * wallRightX + (player.getZ() - player.zo) * wallRightZ);
+        boolean lateralDominant = dLatTick > dyTick * 1.15D;
+
+        float[] vertR = computeWallStep1D(tVertR, 0.42F);
+        float[] vertL = computeWallStep1D(tVertL, 0.42F);
+        float[] latR = computeWallStep1D(tLatR, 0.28F);
+        float[] latL = computeWallStep1D(tLatL, 0.28F);
+
+        float pullR = lateralDominant ? latR[1] : Math.max(vertR[1], latR[1] * 0.6F);
+        float pullL = lateralDominant ? latL[1] : Math.max(vertL[1], latL[1] * 0.6F);
 
         poseStack.pushPose();
-        // Lock hands to the wall face orientation so looking around moves only the head!
         poseStack.mulPose(Axis.XP.rotationDegrees(pitch));
         poseStack.mulPose(Axis.YP.rotationDegrees(yawDiff));
 
         renderClimbingHandWithSlime(
                 poseStack, buffer, packedLight, player, true,
-                0.22F, -0.34F + rightAnchor[0], -0.48F + rightAnchor[1]
+                0.22F + latR[0], -0.34F + vertR[0], -0.48F + pullR
         );
         renderClimbingHandWithSlime(
                 poseStack, buffer, packedLight, player, false,
-                -0.22F, -0.34F + leftAnchor[0], -0.48F + leftAnchor[1]
+                -0.22F + latL[0], -0.34F + vertL[0], -0.48F + pullL
         );
 
         poseStack.popPose();
     }
 
     /**
-     * Computes (offsetY, pullBackZ) for a hand over one climb cycle t in [0, 1):
-     * - For t in [0, 0.65]: hand & slimeball stay 100% stationary in world Y on the block face!
-     * - For t in (0.65, 1.0): hand peels off the wall (+Z), reaches smoothly up to the next hold, and sticks back on.
+     * 1D block-anchored step along a wall axis (vertical Y or lateral X):
+     * - For t in [0, 0.65]: hand stays anchored to the block coordinate (moves inversely as body advances).
+     * - For t in (0.65, 1.0): hand peels off the block (+Z), reaches smoothly to the next hold, and sticks.
      */
-    private static float[] computeWallAnchorOffset(float t) {
-        final float cycleViewSpan = 0.56F;
-        final float halfStanceSpan = 0.5F * 0.65F * cycleViewSpan; // 0.182F
+    private static float[] computeWallStep1D(float t, float viewSpan) {
+        float halfStance = 0.5F * 0.65F * viewSpan;
         if (t <= 0.65F) {
-            float offsetY = halfStanceSpan - cycleViewSpan * t;
-            return new float[]{offsetY, 0.0F};
+            float offset = halfStance - viewSpan * t;
+            return new float[]{offset, 0.0F};
         } else {
             float s = (t - 0.65F) / 0.35F;
             float smooth = s * s * (3.0F - 2.0F * s);
-            float offsetY = Mth.lerp(smooth, -halfStanceSpan, halfStanceSpan);
-            float pullBackZ = Mth.sin(s * (float) Math.PI) * 0.14F;
-            return new float[]{offsetY, pullBackZ};
+            float offset = Mth.lerp(smooth, -halfStance, halfStance);
+            float pullBackZ = Mth.sin(s * (float) Math.PI) * 0.13F;
+            return new float[]{offset, pullBackZ};
         }
-    }
-
-    /**
-     * Detects which horizontal block face the player is pressed against so the hands face straight into the wall.
-     */
-    private static float findClimbedWallYaw(Player player, float partialTick) {
-        Level level = player.level();
-        AABB box = player.getBoundingBox();
-        double probe = Math.max(0.02D, 0.08D * player.getScale());
-        float sumX = 0.0F;
-        float sumZ = 0.0F;
-
-        for (Direction dir : Direction.Plane.HORIZONTAL) {
-            AABB shifted = box.move(dir.getStepX() * probe, 0.0D, dir.getStepZ() * probe);
-            if (!level.noCollision(player, shifted)) {
-                sumX += dir.getStepX();
-                sumZ += dir.getStepZ();
-            }
-        }
-
-        if (sumX != 0.0F || sumZ != 0.0F) {
-            return (float) (Mth.atan2(-sumX, sumZ) * Mth.RAD_TO_DEG);
-        }
-        return Mth.rotLerp(partialTick, player.yBodyRotO, player.yBodyRot);
     }
 
     private static void renderClimbingHandWithSlime(
@@ -273,13 +263,11 @@ public final class GulliverClientGameEvents {
         poseStack.mulPose(Axis.XP.rotationDegrees(-32.0F));
         poseStack.scale(0.68F, 0.68F, 0.68F);
 
-        // Arm (rotated 180 around Y so inner palm presses against the wall)
         poseStack.pushPose();
         poseStack.mulPose(Axis.YP.rotationDegrees(180.0F));
         renderCleanArm(poseStack, buffer, packedLight, player, rightHand);
         poseStack.popPose();
 
-        // Slimeball squished between the palm and the wall block
         poseStack.pushPose();
         poseStack.translate(-side * 0.03F, 0.58F, -0.09F);
         poseStack.scale(0.38F, 0.38F, 0.38F);
@@ -301,9 +289,56 @@ public final class GulliverClientGameEvents {
     }
 
     /**
-     * Renders a single player arm + sleeve centered cleanly at shoulder (0, 0, 0)
-     * extending to the fist at (0, +0.625, 0) without mutating third-person model state.
+     * First-person balancing & gentle water-paddling hands when riding the Lily Pad raft!
      */
+    private static void renderFirstPersonLilyPadHands(
+            PoseStack poseStack,
+            MultiBufferSource buffer,
+            int packedLight,
+            AbstractClientPlayer player,
+            float partialTick
+    ) {
+        float age = player.tickCount + partialTick;
+        double dx = player.getX() - player.xo;
+        double dz = player.getZ() - player.zo;
+        float paddleAmount = (float) Mth.clamp(Math.hypot(dx, dz) * 22.0D, 0.0D, 1.0D);
+
+        float wave = Mth.sin(age * 0.16F) * 0.025F;
+        float strokePhase = age * 0.24F;
+        float sweepZ = Mth.sin(strokePhase) * 0.09F * paddleAmount;
+        float dipY = -Math.max(0.0F, Mth.cos(strokePhase)) * 0.055F * paddleAmount;
+        float spreadX = Mth.cos(strokePhase) * 0.045F * paddleAmount;
+
+        float submergePushY = player.isShiftKeyDown() ? -0.06F : 0.0F;
+
+        renderLilyPadArm(poseStack, buffer, packedLight, player, true,
+                0.38F + spreadX, -0.52F + wave + dipY + submergePushY, -0.52F - sweepZ, paddleAmount);
+        renderLilyPadArm(poseStack, buffer, packedLight, player, false,
+                -0.38F - spreadX, -0.52F - wave + dipY + submergePushY, -0.52F - sweepZ, paddleAmount);
+    }
+
+    private static void renderLilyPadArm(
+            PoseStack poseStack,
+            MultiBufferSource buffer,
+            int packedLight,
+            AbstractClientPlayer player,
+            boolean rightHand,
+            float x,
+            float y,
+            float z,
+            float paddleAmount
+    ) {
+        float side = rightHand ? 1.0F : -1.0F;
+        poseStack.pushPose();
+        poseStack.translate(x, y, z);
+        poseStack.mulPose(Axis.ZP.rotationDegrees(side * (16.0F + paddleAmount * 8.0F)));
+        poseStack.mulPose(Axis.XP.rotationDegrees(-58.0F - paddleAmount * 12.0F));
+        poseStack.mulPose(Axis.YP.rotationDegrees(180.0F));
+        poseStack.scale(0.66F, 0.66F, 0.66F);
+        renderCleanArm(poseStack, buffer, packedLight, player, rightHand);
+        poseStack.popPose();
+    }
+
     private static void renderCleanArm(
             PoseStack poseStack,
             MultiBufferSource buffer,
@@ -351,7 +386,8 @@ public final class GulliverClientGameEvents {
     }
 
     /**
-     * Renders the Lily Pad raft beneath the player's feet in first-person view when looking down.
+     * Renders the Lily Pad raft beneath the player's feet in first-person view when looking down,
+     * tilting gently with movement & waves.
      */
     @SubscribeEvent
     public static void onRenderLevelStage(RenderLevelStageEvent event) {
@@ -380,6 +416,10 @@ public final class GulliverClientGameEvents {
         double pz = Mth.lerp(pt, player.zo, player.getZ());
         Vec3 camPos = camera.getPosition();
 
+        double dx = player.getX() - player.xo;
+        double dz = player.getZ() - player.zo;
+        float speedFactor = (float) Mth.clamp(Math.hypot(dx, dz) * 18.0D, 0.0D, 1.0D);
+
         float scale = player.getScale();
         float ageInTicks = player.tickCount + pt;
         int light = LevelRenderer.getLightColor(player.level(), player.blockPosition());
@@ -389,8 +429,9 @@ public final class GulliverClientGameEvents {
 
         poseStack.pushPose();
         float bodyYaw = Mth.rotLerp(pt, player.yBodyRotO, player.yBodyRot);
-        float waveRoll = Mth.sin(ageInTicks * 0.16F) * 2.5F;
-        float wavePitch = Mth.cos(ageInTicks * 0.13F) * 2.0F;
+        float waveRoll = Mth.sin(ageInTicks * (0.16F + speedFactor * 0.14F)) * (2.5F + speedFactor * 3.5F);
+        float submergeTilt = player.isShiftKeyDown() ? 6.0F : -speedFactor * 3.5F;
+        float wavePitch = Mth.cos(ageInTicks * 0.13F) * 2.0F + submergeTilt;
         double raftY = py + 0.05D * scale;
 
         poseStack.translate(px - camPos.x, raftY - camPos.y, pz - camPos.z);
@@ -415,64 +456,5 @@ public final class GulliverClientGameEvents {
         poseStack.popPose();
 
         bufferSource.endBatch();
-    }
-
-    /**
-     * Renders 10 vanilla-style 9x9 Wing stamina icons directly in the Hunger Bar slot (right side above hotbar),
-     * cleanly shifting mount hearts one row above via Gui.rightHeight so nothing overlaps.
-     */
-    @SubscribeEvent
-    public static void onRenderGuiLayerPre(RenderGuiLayerEvent.Pre event) {
-        if (!event.getName().equals(VanillaGuiLayers.VEHICLE_HEALTH)) {
-            return;
-        }
-        if (Config.FLIGHT_STAMINA_SECONDS.get() <= 0.0D) {
-            return;
-        }
-
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.options.hideGui || mc.player == null || mc.player.isSpectator()) {
-            return;
-        }
-
-        if (!(mc.player.getVehicle() instanceof LivingEntity mount)
-                || !SizeManager.isTiny(mc.player)
-                || !MountController.isFlyingMount(mount)) {
-            return;
-        }
-
-        double stamina = MountController.getFlightStamina(mount);
-        boolean exhausted = MountController.isFlightExhausted(mount);
-
-        GuiGraphics gui = event.getGuiGraphics();
-        int rightAnchorX = gui.guiWidth() / 2 + 91;
-        int baseY = gui.guiHeight() - mc.gui.rightHeight;
-        int points = Mth.clamp((int) Math.ceil(stamina * 20.0D), 0, 20);
-        boolean lowOrTired = exhausted || stamina <= MountController.EXHAUSTION_RECOVERY_THRESHOLD;
-
-        ResourceLocation fullTex = exhausted ? WING_EXHAUSTED : WING_FULL;
-        ResourceLocation halfTex = exhausted ? WING_EXHAUSTED_HALF : WING_HALF;
-
-        RenderSystem.enableBlend();
-        for (int i = 0; i < 10; i++) {
-            int iconX = rightAnchorX - i * 8 - 9;
-            int iconY = baseY;
-
-            // Subtle vanilla hunger-style jitter when low on stamina or exhausted
-            if (lowOrTired && (mc.player.tickCount + i * 3) % 6 < 2) {
-                iconY += ((mc.player.tickCount + i) % 3) - 1;
-            }
-
-            gui.blit(WING_EMPTY, iconX, iconY, 0, 0, 9, 9, 9, 9);
-            if (i * 2 + 1 < points) {
-                gui.blit(fullTex, iconX, iconY, 0, 0, 9, 9, 9, 9);
-            } else if (i * 2 + 1 == points) {
-                gui.blit(halfTex, iconX, iconY, 0, 0, 9, 9, 9, 9);
-            }
-        }
-        RenderSystem.disableBlend();
-
-        // Push mount hearts cleanly 10px higher (just like Armor sits above Player Health on the left!)
-        mc.gui.rightHeight += 10;
     }
 }

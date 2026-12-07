@@ -1,12 +1,14 @@
 package com.lrdik.gulliverclassic.mixin;
 
 import com.lrdik.gulliverclassic.client.GulliverPlayerLayer;
-import com.lrdik.gulliverclassic.mount.MountController;
+import com.lrdik.gulliverclassic.event.GulliverEvents;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -49,8 +51,9 @@ public abstract class HumanoidModelMixin<T extends LivingEntity> {
             return;
         }
 
+        float pt = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(true);
+
         if (GulliverPlayerLayer.isHoldingPaperOverhead(player)) {
-            // Stretch both arms ~2.5 pixels higher so the overhead paper clears the head/hat cleanly
             float stretchedY = player.isCrouching() ? 2.7F : -0.5F;
             float sway = !player.onGround() ? Mth.sin(ageInTicks * 0.25F) * 0.06F : 0.0F;
             this.rightArm.y = stretchedY;
@@ -62,37 +65,70 @@ public abstract class HumanoidModelMixin<T extends LivingEntity> {
             this.rightArm.yRot = 0.0F;
             this.leftArm.yRot = 0.0F;
         } else if (GulliverPlayerLayer.isClimbingWithSlime(player)) {
-            // World-Y-driven climbing strokes so arms match actual movement on the block and freeze when stopped
-            double scale = Math.max(0.0625D, player.getScale());
-            float phase = (float) (player.getY() / (0.62D * scale)) * Mth.TWO_PI;
-            float climbWave = Mth.sin(phase) * 0.58F;
+            // Frame-interpolated (144Hz smooth!) vertical + lateral wall-climbing animation
+            double px = Mth.lerp(pt, player.xo, player.getX());
+            double py = Mth.lerp(pt, player.yo, player.getY());
+            double pz = Mth.lerp(pt, player.zo, player.getZ());
+
+            Vec3 wallNormal = GulliverEvents.findClimbedWallNormal(player);
+            double lateral = 0.0D;
+            if (wallNormal != null) {
+                // Horizontal tangent vector along the wall face (-normal.z, 0, normal.x)
+                lateral = px * (-wallNormal.z) + pz * wallNormal.x;
+            }
+
+            // Calm 0.48-block cycle driven by both vertical climb AND left/right crawling
+            float verticalPhase = (float) ((py + lateral * 0.65D) / 0.48D) * Mth.TWO_PI;
+            float lateralPhase = (float) (lateral / 0.36D) * Mth.TWO_PI;
+
+            float climbWave = Mth.sin(verticalPhase) * 0.50F;
+            float sideWave = Mth.sin(lateralPhase) * 0.28F;
+
             this.rightArm.xRot = -1.85F + climbWave;
             this.leftArm.xRot = -1.85F - climbWave;
-            this.rightArm.zRot = 0.12F;
-            this.leftArm.zRot = -0.12F;
-            this.rightArm.yRot = 0.0F;
-            this.leftArm.yRot = 0.0F;
-        } else if (player.getVehicle() instanceof LivingEntity mount && MountController.canSteerMount(mount, player)) {
-            // Holding reins pose when steering a mount
-            this.rightArm.xRot = -0.95F;
-            this.leftArm.xRot = -0.95F;
-            this.rightArm.yRot = -0.15F;
-            this.leftArm.yRot = 0.15F;
+            this.rightArm.zRot = 0.14F + sideWave;
+            this.leftArm.zRot = -0.14F + sideWave;
+            this.rightArm.yRot = -sideWave * 0.5F;
+            this.leftArm.yRot = -sideWave * 0.5F;
+
+            // Subtle climbing leg movement too!
+            this.rightLeg.xRot = -0.25F - climbWave * 0.55F;
+            this.leftLeg.xRot = -0.25F + climbWave * 0.55F;
+            this.rightLeg.zRot = 0.08F + sideWave * 0.4F;
+            this.leftLeg.zRot = -0.08F + sideWave * 0.4F;
         }
 
         if (GulliverPlayerLayer.isOnLilyPadRaft(player)) {
-            // Surf/raft balancing stance instead of walking leg swing on water
+            double dx = player.getX() - player.xo;
+            double dz = player.getZ() - player.zo;
+            float paddleAmount = (float) Mth.clamp(Math.hypot(dx, dz) * 20.0D, 0.0D, 1.0D);
             float wave = Mth.sin(ageInTicks * 0.16F) * 0.05F;
-            this.rightLeg.xRot = 0.06F;
-            this.leftLeg.xRot = -0.06F;
-            this.rightLeg.zRot = 0.07F;
-            this.leftLeg.zRot = -0.07F;
+
+            // Surf/raft balancing leg stance (deeper crouch brace when submerging on Shift)
+            float kneeBrace = player.isShiftKeyDown() ? 0.18F : 0.06F;
+            this.rightLeg.xRot = kneeBrace + wave * 0.4F;
+            this.leftLeg.xRot = -kneeBrace - wave * 0.4F;
+            this.rightLeg.zRot = 0.08F;
+            this.leftLeg.zRot = -0.08F;
 
             if (!GulliverPlayerLayer.isHoldingPaperOverhead(player) && !GulliverPlayerLayer.isClimbingWithSlime(player)) {
-                this.rightArm.xRot = this.rightArm.xRot * 0.25F;
-                this.leftArm.xRot = this.leftArm.xRot * 0.25F;
-                this.rightArm.zRot = 0.24F + wave;
-                this.leftArm.zRot = -0.24F - wave;
+                if (player.isShiftKeyDown()) {
+                    // Pushing down to submerge the lily pad
+                    this.rightArm.xRot = -0.55F;
+                    this.leftArm.xRot = -0.55F;
+                    this.rightArm.zRot = 0.30F;
+                    this.leftArm.zRot = -0.30F;
+                } else {
+                    // Smooth rowing / water-paddling stroke when drifting across water + idle wave balance
+                    float paddleCycle = ageInTicks * 0.24F;
+                    float rowForward = Mth.sin(paddleCycle) * 0.55F * paddleAmount;
+                    float rowSweep = Mth.cos(paddleCycle) * 0.25F * paddleAmount;
+
+                    this.rightArm.xRot = -0.30F * paddleAmount + rowForward;
+                    this.leftArm.xRot = -0.30F * paddleAmount + rowForward;
+                    this.rightArm.zRot = 0.26F + wave + Math.max(0.0F, rowSweep);
+                    this.leftArm.zRot = -0.26F - wave - Math.max(0.0F, rowSweep);
+                }
             }
         }
     }
