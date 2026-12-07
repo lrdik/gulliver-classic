@@ -4,6 +4,7 @@ import com.lrdik.gulliverclassic.Config;
 import com.lrdik.gulliverclassic.GulliverClassic;
 import com.lrdik.gulliverclassic.mount.MountController;
 import com.lrdik.gulliverclassic.size.SizeManager;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.Camera;
@@ -33,12 +34,19 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.CalculateDetachedCameraDistanceEvent;
-import net.neoforged.neoforge.client.event.RenderGuiEvent;
+import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 
 @EventBusSubscriber(modid = GulliverClassic.MODID, bus = EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)
 public final class GulliverClientGameEvents {
+    private static final ResourceLocation WING_EMPTY = GulliverClassic.id("textures/gui/wing_empty.png");
+    private static final ResourceLocation WING_FULL = GulliverClassic.id("textures/gui/wing_full.png");
+    private static final ResourceLocation WING_HALF = GulliverClassic.id("textures/gui/wing_half.png");
+    private static final ResourceLocation WING_EXHAUSTED = GulliverClassic.id("textures/gui/wing_exhausted.png");
+    private static final ResourceLocation WING_EXHAUSTED_HALF = GulliverClassic.id("textures/gui/wing_exhausted_half.png");
+
     private GulliverClientGameEvents() {
     }
 
@@ -410,10 +418,14 @@ public final class GulliverClientGameEvents {
     }
 
     /**
-     * Renders a sleek HUD flight stamina bar above the hotbar when riding a flying mount.
+     * Renders 10 vanilla-style 9x9 Wing stamina icons directly in the Hunger Bar slot (right side above hotbar),
+     * cleanly shifting mount hearts one row above via Gui.rightHeight so nothing overlaps.
      */
     @SubscribeEvent
-    public static void onRenderGuiPost(RenderGuiEvent.Post event) {
+    public static void onRenderGuiLayerPre(RenderGuiLayerEvent.Pre event) {
+        if (!event.getName().equals(VanillaGuiLayers.VEHICLE_HEALTH)) {
+            return;
+        }
         if (Config.FLIGHT_STAMINA_SECONDS.get() <= 0.0D) {
             return;
         }
@@ -431,43 +443,36 @@ public final class GulliverClientGameEvents {
 
         double stamina = MountController.getFlightStamina(mount);
         boolean exhausted = MountController.isFlightExhausted(mount);
-        // Hide bar when resting on the ground at 100% stamina and not actively steering
-        if (stamina >= 0.999D && !exhausted && !MountController.canSteerMount(mount, mc.player)) {
-            return;
-        }
 
         GuiGraphics gui = event.getGuiGraphics();
-        int barWidth = 92;
-        int barHeight = 5;
-        int x = (gui.guiWidth() - barWidth) / 2;
-        int y = gui.guiHeight() - 56;
+        int rightAnchorX = gui.guiWidth() / 2 + 91;
+        int baseY = gui.guiHeight() - mc.gui.rightHeight;
+        int points = Mth.clamp((int) Math.ceil(stamina * 20.0D), 0, 20);
+        boolean lowOrTired = exhausted || stamina <= MountController.EXHAUSTION_RECOVERY_THRESHOLD;
 
-        // Outer frame & dark background
-        gui.fill(x - 1, y - 1, x + barWidth + 1, y + barHeight + 1, 0xCC101418);
-        gui.fill(x, y, x + barWidth, y + barHeight, 0xAA222830);
+        ResourceLocation fullTex = exhausted ? WING_EXHAUSTED : WING_FULL;
+        ResourceLocation halfTex = exhausted ? WING_EXHAUSTED_HALF : WING_HALF;
 
-        int fillWidth = Mth.clamp((int) Math.round(barWidth * stamina), 0, barWidth);
-        int fillColor;
-        if (exhausted) {
-            // Pulsing red while recovering to 30%
-            boolean pulse = (mc.player.tickCount / 5) % 2 == 0;
-            fillColor = pulse ? 0xFFE84A4A : 0xFFB03030;
-        } else if (stamina <= MountController.EXHAUSTION_RECOVERY_THRESHOLD) {
-            fillColor = 0xFFF09B32;
-        } else {
-            fillColor = 0xFF3CD894;
+        RenderSystem.enableBlend();
+        for (int i = 0; i < 10; i++) {
+            int iconX = rightAnchorX - i * 8 - 9;
+            int iconY = baseY;
+
+            // Subtle vanilla hunger-style jitter when low on stamina or exhausted
+            if (lowOrTired && (mc.player.tickCount + i * 3) % 6 < 2) {
+                iconY += ((mc.player.tickCount + i) % 3) - 1;
+            }
+
+            gui.blit(WING_EMPTY, iconX, iconY, 0, 0, 9, 9, 9, 9);
+            if (i * 2 + 1 < points) {
+                gui.blit(fullTex, iconX, iconY, 0, 0, 9, 9, 9, 9);
+            } else if (i * 2 + 1 == points) {
+                gui.blit(halfTex, iconX, iconY, 0, 0, 9, 9, 9, 9);
+            }
         }
+        RenderSystem.disableBlend();
 
-        if (fillWidth > 0) {
-            gui.fill(x, y, x + fillWidth, y + barHeight, fillColor);
-            // Subtle top highlight stripe
-            gui.fill(x, y, x + fillWidth, y + 1, 0x44FFFFFF);
-        }
-
-        // 30% recovery threshold notch while exhausted
-        if (exhausted) {
-            int notchX = x + (int) Math.round(barWidth * MountController.EXHAUSTION_RECOVERY_THRESHOLD);
-            gui.fill(notchX, y - 1, notchX + 1, y + barHeight + 1, 0xEEFFFFFF);
-        }
+        // Push mount hearts cleanly 10px higher (just like Armor sits above Player Health on the left!)
+        mc.gui.rightHeight += 10;
     }
 }
