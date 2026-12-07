@@ -218,10 +218,14 @@ public final class GulliverSounds {
         if (!Config.ENABLE_SIZE_SOUNDS.get() || !player.level().isClientSide()) {
             return;
         }
+        float jitter = player.getRandom().nextFloat();
+        // Soft airy whistle (high-pitched breeze air) layered with a crisp paper flutter
         if (updraft) {
-            playLocalCustom(player, SoundEvents.PHANTOM_FLAP, 0.42F, 1.65F + player.getRandom().nextFloat() * 0.20F);
+            playLocalCustom(player, SoundEvents.BREEZE_IDLE_AIR, 0.22F, 1.85F + jitter * 0.15F);
+            playLocalCustom(player, SoundEvents.BOOK_PAGE_TURN, 0.40F, 1.55F + jitter * 0.20F);
         } else {
-            playLocalCustom(player, SoundEvents.BOOK_PAGE_TURN, 0.45F, 1.25F + player.getRandom().nextFloat() * 0.20F);
+            playLocalCustom(player, SoundEvents.BREEZE_IDLE_AIR, 0.14F, 1.70F + jitter * 0.20F);
+            playLocalCustom(player, SoundEvents.BOOK_PAGE_TURN, 0.32F, 1.35F + jitter * 0.25F);
         }
     }
 
