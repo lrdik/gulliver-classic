@@ -49,6 +49,13 @@ public final class ModItems {
             )
     );
 
+    public static final DeferredItem<GulliverWandItem> GULLIVER_WAND = ITEMS.register(
+            "gulliver_wand",
+            () -> new GulliverWandItem(
+                    new Item.Properties().durability(24).rarity(Rarity.RARE)
+            )
+    );
+
     private ModItems() {
     }
 }

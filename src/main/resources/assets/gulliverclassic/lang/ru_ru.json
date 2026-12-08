@@ -9,12 +9,16 @@
   "item.gulliverclassic.giant_elixir": "Эликсир вечного роста",
   "item.gulliverclassic.tiny_elixir": "Эликсир вечного сжатия",
   "item.gulliverclassic.equilibrium_elixir": "Антидот равновесия",
+  "item.gulliverclassic.gulliver_wand": "Жезл Гулливера",
 
   "tooltip.gulliverclassic.growth_stew": "Даёт Увеличение (2x) на 45 сек",
   "tooltip.gulliverclassic.shrink_stew": "Даёт Уменьшение (0.5x) на 45 сек",
   "tooltip.gulliverclassic.giant_elixir": "Навсегда удваивает ваш базовый размер (до 8x)",
   "tooltip.gulliverclassic.tiny_elixir": "Навсегда уменьшает ваш базовый размер вдвое (до 0.125x)",
   "tooltip.gulliverclassic.equilibrium_elixir": "Возвращает ваш размер в норму (1x)",
+  "tooltip.gulliverclassic.gulliver_wand_shrink": "ПКМ по мобу: Уменьшить (до 0.25x)",
+  "tooltip.gulliverclassic.gulliver_wand_grow": "Shift + ПКМ по мобу: Увеличить (до 4x)",
+  "tooltip.gulliverclassic.gulliver_wand_limits": "Не действует на боссов; чинится осколком аметиста",
 
   "item.minecraft.potion.effect.embiggening": "Зелье увеличения",
   "item.minecraft.splash_potion.effect.embiggening": "Взрывное зелье увеличения",
@@ -30,6 +34,9 @@
   "message.gulliverclassic.no_room_to_grow": "Недостаточно места для роста! Выйдите из узкого пространства.",
   "message.gulliverclassic.permanent_size": "Ваш постоянный размер теперь: %s!",
   "message.gulliverclassic.size_restored": "Ваш размер вернулся к норме (1x).",
+  "message.gulliverclassic.wand_too_powerful": "Это существо слишком могущественно для жезла!",
+  "message.gulliverclassic.wand_limit_reached": "Существо уже достигло предельного размера жезла!",
+  "message.gulliverclassic.wand_resized": "Размер %s изменён на %s!",
 
   "subtitles.gulliverclassic.paper_glide": "Свист ветра в полёте",
 
@@ -46,5 +53,29 @@
   "advancement.gulliverclassic.forever_changed.title": "Новый облик",
   "advancement.gulliverclassic.forever_changed.desc": "Выпейте эликсир вечного роста или вечного сжатия.",
   "advancement.gulliverclassic.titan_slam.title": "Удар титана",
-  "advancement.gulliverclassic.titan_slam.desc": "Приземлитесь с высоты с зажатым Shift в форме гиганта, вызвав ударную волну."
+  "advancement.gulliverclassic.titan_slam.desc": "Приземлитесь с высоты с зажатым Shift в форме гиганта, вызвав ударную волну.",
+
+  "gulliverclassic.configuration.title": "Настройки Gulliver Classic",
+  "gulliverclassic.configuration.minScale": "Минимальный размер",
+  "gulliverclassic.configuration.maxScale": "Максимальный размер",
+  "gulliverclassic.configuration.smoothSizeTransitions": "Плавный рост и сжатие",
+  "gulliverclassic.configuration.enablePaperGliding": "Полёт на бумаге и потоки воздуха",
+  "gulliverclassic.configuration.enableSlimeClimbing": "Скалолазание со слизью",
+  "gulliverclassic.configuration.enableFishingGrapple": "Удочка как крюк-кошка",
+  "gulliverclassic.configuration.enableLilyPadRaft": "Плот из кувшинки",
+  "gulliverclassic.configuration.enableGiantStomping": "Топот гиганта по мобам",
+  "gulliverclassic.configuration.enableGiantTrampling": "Вытаптывание растений и грядок",
+  "gulliverclassic.configuration.enableGiantGroundSlam": "Ударная волна гиганта (Shift + падение)",
+  "gulliverclassic.configuration.enableGiantGrabThrow": "Хватание и бросок мобов гигантом",
+  "gulliverclassic.configuration.enableTinyPredators": "Охота мелких хищников (кошки/лисы/куры)",
+  "gulliverclassic.configuration.enableTinyGrassStealth": "Стелс в траве для лилипута",
+  "gulliverclassic.configuration.enableTinyWoolSleep": "Сон на шерсти и коврах",
+  "gulliverclassic.configuration.enableSizeSounds": "Звуки и pitch от размера",
+  "gulliverclassic.configuration.enableGiantFootsteps": "Тяжёлые шаги гиганта и пыль",
+  "gulliverclassic.configuration.enableGiantCameraShake": "Тряска камеры от гиганта",
+  "gulliverclassic.configuration.enableSizeMetabolism": "Метаболизм и сытость по размеру",
+  "gulliverclassic.configuration.enableSizePhysics": "Колючки, отбрасывание и течения",
+  "gulliverclassic.configuration.enableSizeMiningSpeed": "Скорость копания от размера",
+  "gulliverclassic.configuration.enableAntiSuffocation": "Защита от удушья при росте",
+  "gulliverclassic.configuration.enableChestLoot": "Лут в сундуках данжей и у ведьм"
 }

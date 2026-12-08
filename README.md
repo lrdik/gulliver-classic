@@ -2,7 +2,10 @@
 
 A classic **Gulliver's Mod** reimagining for **Minecraft 1.21.1 (NeoForge)** — shrink down to 1/8 size or grow up to 8x size with classic vanilla item interactions and survival mechanics.
 
-## Features (v0.8.0)
+## Features (v0.9.0)
+- **Gulliver's Wand & In-Game Config (`v0.9.0`)**:
+  - **Gulliver's Wand** (`Red Mushroom + Amethyst Shard + Brown Mushroom`, `Blaze Rod`, `Gold Ingot`): Right-click any non-boss mob to shrink it (`0.25x`), or `Shift + Right-click` to grow it (`4x`). Balanced with 24 durability (repaired with Amethyst Shards), 2.5s cooldown, and boss immunity.
+  - **In-Game Config Screen**: Configure scale limits and toggle every mechanic directly from the Mods menu!
 - **Early-Game Brews & Permanent Size Elixirs (`v0.8.0`)**:
   - **Growth Brew / Shrink Brew**: Craftable on Day 1 (`Bowl + 2x Red/Brown Mushroom + Sugar`) for 45s of `2x` / `0.5x`.
   - **Elixir of Eternal Growth / Shrinking**: (`Glass Bottle + 2x Red/Brown Mushroom + Gold Ingot + Amethyst Shard`) permanently doubles or halves your base size (resets on death or with **Equilibrium Antidote**).

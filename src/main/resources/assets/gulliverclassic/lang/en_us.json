@@ -9,12 +9,16 @@
   "item.gulliverclassic.giant_elixir": "Elixir of Eternal Growth",
   "item.gulliverclassic.tiny_elixir": "Elixir of Eternal Shrinking",
   "item.gulliverclassic.equilibrium_elixir": "Equilibrium Antidote",
+  "item.gulliverclassic.gulliver_wand": "Gulliver's Wand",
 
   "tooltip.gulliverclassic.growth_stew": "Grants Embiggening (2x) for 45s",
   "tooltip.gulliverclassic.shrink_stew": "Grants Minifying (0.5x) for 45s",
   "tooltip.gulliverclassic.giant_elixir": "Permanently doubles your base size (up to 8x)",
   "tooltip.gulliverclassic.tiny_elixir": "Permanently halves your base size (down to 0.125x)",
   "tooltip.gulliverclassic.equilibrium_elixir": "Restores your size back to normal (1x)",
+  "tooltip.gulliverclassic.gulliver_wand_shrink": "Right-click mob: Shrink (down to 0.25x)",
+  "tooltip.gulliverclassic.gulliver_wand_grow": "Shift + Right-click mob: Grow (up to 4x)",
+  "tooltip.gulliverclassic.gulliver_wand_limits": "Does not work on bosses; repair with Amethyst Shards",
 
   "item.minecraft.potion.effect.embiggening": "Potion of Embiggening",
   "item.minecraft.splash_potion.effect.embiggening": "Splash Potion of Embiggening",
@@ -30,6 +34,9 @@
   "message.gulliverclassic.no_room_to_grow": "Not enough room to grow! Move into an open space.",
   "message.gulliverclassic.permanent_size": "Your permanent base size is now %s!",
   "message.gulliverclassic.size_restored": "Your size has been restored to normal (1x).",
+  "message.gulliverclassic.wand_too_powerful": "This creature is too powerful for the wand!",
+  "message.gulliverclassic.wand_limit_reached": "This creature has already reached the wand's size limit!",
+  "message.gulliverclassic.wand_resized": "Resized %s to %s!",
 
   "subtitles.gulliverclassic.paper_glide": "Wind rushes past",
 
@@ -46,5 +53,29 @@
   "advancement.gulliverclassic.forever_changed.title": "Forever Changed",
   "advancement.gulliverclassic.forever_changed.desc": "Drink an Elixir of Eternal Growth or Eternal Shrinking.",
   "advancement.gulliverclassic.titan_slam.title": "Titan Slam",
-  "advancement.gulliverclassic.titan_slam.desc": "Land from a height while holding Shift as a giant to unleash a shockwave."
+  "advancement.gulliverclassic.titan_slam.desc": "Land from a height while holding Shift as a giant to unleash a shockwave.",
+
+  "gulliverclassic.configuration.title": "Gulliver Classic Settings",
+  "gulliverclassic.configuration.minScale": "Minimum Scale",
+  "gulliverclassic.configuration.maxScale": "Maximum Scale",
+  "gulliverclassic.configuration.smoothSizeTransitions": "Smooth Size Transitions",
+  "gulliverclassic.configuration.enablePaperGliding": "Paper Gliding & Updrafts",
+  "gulliverclassic.configuration.enableSlimeClimbing": "Slimeball Wall Climbing",
+  "gulliverclassic.configuration.enableFishingGrapple": "Fishing Rod Grapple",
+  "gulliverclassic.configuration.enableLilyPadRaft": "Lily Pad Raft",
+  "gulliverclassic.configuration.enableGiantStomping": "Giant Mob Stomping",
+  "gulliverclassic.configuration.enableGiantTrampling": "Giant Plant & Farmland Trampling",
+  "gulliverclassic.configuration.enableGiantGroundSlam": "Giant Ground Slam (Shift + Fall)",
+  "gulliverclassic.configuration.enableGiantGrabThrow": "Giant Grab & Throw",
+  "gulliverclassic.configuration.enableTinyPredators": "Tiny Prey Predators (Cats/Foxes/Chickens)",
+  "gulliverclassic.configuration.enableTinyGrassStealth": "Tall Grass Stealth",
+  "gulliverclassic.configuration.enableTinyWoolSleep": "Sleep on Wool & Carpets",
+  "gulliverclassic.configuration.enableSizeSounds": "Size-Scaled Sounds & Pitch",
+  "gulliverclassic.configuration.enableGiantFootsteps": "Giant Heavy Footsteps & Dust",
+  "gulliverclassic.configuration.enableGiantCameraShake": "Giant Camera Shake",
+  "gulliverclassic.configuration.enableSizeMetabolism": "Size-Scaled Hunger & Food",
+  "gulliverclassic.configuration.enableSizePhysics": "Thorns, Knockback & Water Currents",
+  "gulliverclassic.configuration.enableSizeMiningSpeed": "Size-Scaled Mining Speed",
+  "gulliverclassic.configuration.enableAntiSuffocation": "Anti-Suffocation in Tight Spaces",
+  "gulliverclassic.configuration.enableChestLoot": "Dungeon & Witch Chest Loot"
 }
