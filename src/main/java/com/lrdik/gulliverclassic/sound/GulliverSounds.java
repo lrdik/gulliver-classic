@@ -219,13 +219,11 @@ public final class GulliverSounds {
             return;
         }
         float jitter = player.getRandom().nextFloat();
-        // Soft airy whistle (high-pitched breeze air) layered with a crisp paper flutter
+        // Original synthesized wind-in-flight whoosh (3 variants); updrafts rush louder & higher
         if (updraft) {
-            playLocalCustom(player, SoundEvents.BREEZE_IDLE_AIR, 0.22F, 1.85F + jitter * 0.15F);
-            playLocalCustom(player, SoundEvents.BOOK_PAGE_TURN, 0.40F, 1.55F + jitter * 0.20F);
+            playLocalCustom(player, ModSounds.PAPER_GLIDE.get(), 0.55F, 1.15F + jitter * 0.12F);
         } else {
-            playLocalCustom(player, SoundEvents.BREEZE_IDLE_AIR, 0.14F, 1.70F + jitter * 0.20F);
-            playLocalCustom(player, SoundEvents.BOOK_PAGE_TURN, 0.32F, 1.35F + jitter * 0.25F);
+            playLocalCustom(player, ModSounds.PAPER_GLIDE.get(), 0.38F, 0.95F + jitter * 0.12F);
         }
     }
 

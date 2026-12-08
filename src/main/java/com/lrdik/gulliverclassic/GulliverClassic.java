@@ -22,6 +22,7 @@ public class GulliverClassic {
         ModAttachments.ATTACHMENT_TYPES.register(modEventBus);
         ModEffects.MOB_EFFECTS.register(modEventBus);
         ModPotions.POTIONS.register(modEventBus);
+        com.lrdik.gulliverclassic.sound.ModSounds.SOUND_EVENTS.register(modEventBus);
 
         NeoForge.EVENT_BUS.register(new GulliverEvents());
         NeoForge.EVENT_BUS.addListener(ModPotions::registerBrewingRecipes);

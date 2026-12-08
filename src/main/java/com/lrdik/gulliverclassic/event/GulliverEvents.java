@@ -552,7 +552,7 @@ public final class GulliverEvents {
                     motion.z + look.z * horizontalBoost
             );
             player.resetFallDistance();
-            if (player.tickCount % 12 == 0) {
+            if (player.tickCount % 30 == 0) {
                 GulliverSounds.playPaperGlideRustle(player, true);
             }
         } else if (motion.y < -0.08D) {
@@ -562,7 +562,7 @@ public final class GulliverEvents {
                     motion.z + look.z * horizontalBoost
             );
             player.resetFallDistance();
-            if (player.tickCount % 22 == 0) {
+            if (player.tickCount % 40 == 0) {
                 GulliverSounds.playPaperGlideRustle(player, false);
             }
         }
