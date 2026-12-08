@@ -9,6 +9,7 @@
   "item.minecraft.splash_potion.effect.minifying": "Splash Potion of Minifying",
   "item.minecraft.lingering_potion.effect.minifying": "Lingering Potion of Minifying",
   "item.minecraft.tipped_arrow.effect.minifying": "Arrow of Minifying",
+  "itemGroup.gulliverclassic": "Gulliver Classic",
   "message.gulliverclassic.bed_too_big": "This bed is way too huge! Try sleeping on a carpet or wool block.",
   "subtitles.gulliverclassic.paper_glide": "Wind rushes past"
 }

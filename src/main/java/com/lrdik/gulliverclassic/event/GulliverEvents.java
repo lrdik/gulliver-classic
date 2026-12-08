@@ -446,7 +446,14 @@ public final class GulliverEvents {
         if (!entity.level().isClientSide()
                 && SizeManager.isGiant(entity)
                 && event.getDistance() >= 1.5F) {
-            GulliverSounds.playGiantLanding(entity, event.getDistance());
+            if (Config.ENABLE_GIANT_GROUND_SLAM.get()
+                    && entity instanceof Player giantPlayer
+                    && giantPlayer.isShiftKeyDown()
+                    && event.getDistance() >= 2.5F) {
+                handleGiantGroundSlam(giantPlayer, event.getDistance());
+            } else {
+                GulliverSounds.playGiantLanding(entity, event.getDistance());
+            }
             if (Config.ENABLE_GIANT_TRAMPLING.get() && event.getDistance() >= 2.0F) {
                 handleGiantTrampling(entity);
             }
@@ -563,6 +570,49 @@ public final class GulliverEvents {
                 || state.is(Blocks.SUGAR_CANE)
                 || state.is(BlockTags.FLOWERS)
                 || state.is(BlockTags.CROPS);
+    }
+
+    private static void handleGiantGroundSlam(Player giant, float fallDistance) {
+        double scale = SizeManager.getCurrentScale(giant);
+        double radius = 2.5D + scale * 0.75D;
+        float maxDamage = Mth.clamp((float) (scale * 1.4D + fallDistance * 0.65D), 3.0F, 18.0F);
+
+        GulliverSounds.playGiantGroundSlam(giant, radius);
+
+        AABB area = giant.getBoundingBox().inflate(radius, 2.0D, radius);
+        List<LivingEntity> targets = giant.level().getEntitiesOfClass(
+                LivingEntity.class,
+                area,
+                other -> other != giant
+                        && other.isAlive()
+                        && !giant.isPassengerOfSameVehicle(other)
+        );
+
+        Vec3 origin = giant.position();
+        for (LivingEntity target : targets) {
+            double dist = Math.sqrt(target.distanceToSqr(origin));
+            if (dist > radius) {
+                continue;
+            }
+            double falloff = Math.max(0.35D, 1.0D - (dist / radius));
+            // Smaller targets get launched harder than fellow giants
+            double sizeRatio = Mth.clamp(scale / Math.max(0.25D, SizeManager.getCurrentScale(target)), 0.4D, 2.2D);
+
+            target.hurt(giant.damageSources().playerAttack(giant), (float) (maxDamage * falloff));
+
+            Vec3 push = target.position().subtract(origin);
+            Vec3 horiz = new Vec3(push.x, 0.0D, push.z);
+            Vec3 dir = horiz.lengthSqr() > 0.001D ? horiz.normalize() : Vec3.ZERO;
+            double knockHoriz = (0.55D + scale * 0.09D) * falloff * Math.min(1.5D, sizeRatio);
+            double knockUp = (0.36D + 0.28D * falloff) * Math.min(1.6D, sizeRatio);
+
+            target.setDeltaMovement(
+                    target.getDeltaMovement().x + dir.x * knockHoriz,
+                    Math.max(target.getDeltaMovement().y, knockUp),
+                    target.getDeltaMovement().z + dir.z * knockHoriz
+            );
+            target.hurtMarked = true;
+        }
     }
 
     private static void handleGiantStomping(LivingEntity giant) {

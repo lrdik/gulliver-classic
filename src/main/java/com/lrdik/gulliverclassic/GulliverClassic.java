@@ -2,6 +2,7 @@ package com.lrdik.gulliverclassic;
 
 import com.lrdik.gulliverclassic.effect.ModEffects;
 import com.lrdik.gulliverclassic.event.GulliverEvents;
+import com.lrdik.gulliverclassic.item.ModCreativeTabs;
 import com.lrdik.gulliverclassic.potion.ModPotions;
 import com.lrdik.gulliverclassic.size.ModAttachments;
 import com.mojang.logging.LogUtils;
@@ -22,6 +23,7 @@ public class GulliverClassic {
         ModAttachments.ATTACHMENT_TYPES.register(modEventBus);
         ModEffects.MOB_EFFECTS.register(modEventBus);
         ModPotions.POTIONS.register(modEventBus);
+        ModCreativeTabs.CREATIVE_MODE_TABS.register(modEventBus);
         com.lrdik.gulliverclassic.sound.ModSounds.SOUND_EVENTS.register(modEventBus);
 
         NeoForge.EVENT_BUS.register(new GulliverEvents());

@@ -207,6 +207,44 @@ public final class GulliverSounds {
         );
     }
 
+    public static void playGiantGroundSlam(LivingEntity giant, double radius) {
+        if (!(giant.level() instanceof ServerLevel serverLevel)) {
+            return;
+        }
+
+        double scale = SizeManager.getCurrentScale(giant);
+        BlockPos below = BlockPos.containing(giant.getX(), giant.getY() - 0.2D, giant.getZ());
+        BlockState state = serverLevel.getBlockState(below);
+        SoundSource source = giant instanceof Player ? SoundSource.PLAYERS : SoundSource.NEUTRAL;
+
+        if (Config.ENABLE_GIANT_FOOTSTEPS.get()) {
+            float volume = Mth.clamp((float) (1.1D + scale * 0.18D), 1.2F, 2.5F);
+            float pitch = Mth.clamp((float) (0.58D - scale * 0.02D), 0.42F, 0.56F);
+            playCustom(serverLevel, giant.getX(), giant.getY(), giant.getZ(),
+                    SoundEvents.MACE_SMASH_GROUND, source, volume, pitch);
+            if (!state.isAir()) {
+                SoundType soundType = state.getSoundType(serverLevel, below, giant);
+                playCustom(serverLevel, giant.getX(), giant.getY(), giant.getZ(),
+                        soundType.getBreakSound(), source, volume * 0.75F, Math.max(0.38F, pitch - 0.05F));
+            }
+        }
+
+        // Expanding ring of block dust & smoke around the shockwave perimeter
+        int ringPoints = 24 + (int) (scale * 4);
+        BlockParticleOption blockDust = !state.isAir() ? new BlockParticleOption(ParticleTypes.BLOCK, state) : null;
+        for (int i = 0; i < ringPoints; i++) {
+            double angle = (Math.PI * 2.0D * i) / ringPoints;
+            double rx = giant.getX() + Math.cos(angle) * (radius * 0.65D);
+            double rz = giant.getZ() + Math.sin(angle) * (radius * 0.65D);
+            if (blockDust != null) {
+                serverLevel.sendParticles(blockDust, rx, giant.getY() + 0.15D, rz, 3, 0.25D, 0.15D, 0.25D, 0.16D);
+            }
+            if (i % 2 == 0) {
+                serverLevel.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, rx, giant.getY() + 0.12D, rz, 1, 0.1D, 0.05D, 0.1D, 0.03D);
+            }
+        }
+    }
+
     public static void playTinySlimeSquish(Player player) {
         if (!Config.ENABLE_SIZE_SOUNDS.get() || !player.level().isClientSide()) {
             return;

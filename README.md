@@ -2,11 +2,12 @@
 
 A classic **Gulliver's Mod** reimagining for **Minecraft 1.21.1 (NeoForge)** — shrink down to 1/8 size or grow up to 8x size with classic vanilla item interactions and survival mechanics.
 
-## Features (v0.6.0)
-- **Size Potions & Effects** (with custom icons, Splash, Lingering & Tipped Arrows):
-  - **Potion of Embiggening**: Brewed from Awkward Potion + Red Mushroom (`2x` / `4x`).
-  - **Potion of Minifying**: Brewed from Awkward Potion + Brown Mushroom (`0.5x` / `0.25x`).
+## Features (v0.7.0)
+- **Size Potions & Effects** (dedicated **Gulliver Classic** Creative Tab, custom icons, Splash, Lingering & Tipped Arrows):
+  - **Potion of Embiggening**: Awkward Potion + Red Mushroom (`2x` I, `+Glowstone` → `4x` II, `+Magma Cream` → `8x` III).
+  - **Potion of Minifying**: Awkward Potion + Brown Mushroom (`0.5x` I, `+Glowstone` → `0.25x` II, `+Phantom Membrane` → `0.125x` III).
   - Opposite size effects cleanly cancel each other out.
+- **Giant Ground Slam (`v0.7.0`)**: Landing from a height while holding `Shift` as a giant (`>= 2.0x`) unleashes a shockwave ring that damages and launches nearby mobs.
 - **Smooth Growth & Shrinking**: Log-space animated transitions when drinking potions or running `/size`.
 - **Size-Scaled Metabolism & Physics (`v0.6.0`)**:
   - Tiny players lose hunger much slower and get up to `4x` food value from small snacks (berries, cookies); sprinting giants burn extra hunger and need heartier meals.

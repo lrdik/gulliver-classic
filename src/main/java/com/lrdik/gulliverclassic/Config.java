@@ -41,6 +41,10 @@ public final class Config {
             .comment("Allow giant entities (scale >= 2.0) to trample farmland, crops, grass, and flowers underfoot.")
             .define("enableGiantTrampling", true);
 
+    public static final ModConfigSpec.BooleanValue ENABLE_GIANT_GROUND_SLAM = BUILDER
+            .comment("Allow giant players (scale >= 2.0) landing from a height while holding Shift to unleash a shockwave that damages and launches nearby mobs.")
+            .define("enableGiantGroundSlam", true);
+
     public static final ModConfigSpec.BooleanValue ENABLE_GIANT_GRAB_THROW = BUILDER
             .comment("Allow giant players (scale >= 2.0) to sneak + right-click smaller mobs with an empty hand to pick them up, and left-click to throw them. (Frozen/disabled by default for now)")
             .define("enableGiantGrabThrow", false);
