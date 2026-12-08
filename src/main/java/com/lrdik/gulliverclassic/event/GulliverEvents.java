@@ -1,13 +1,17 @@
 package com.lrdik.gulliverclassic.event;
 
 import com.lrdik.gulliverclassic.Config;
+import com.lrdik.gulliverclassic.advancement.GulliverAdvancements;
 import com.lrdik.gulliverclassic.ai.HuntTinyPlayerGoal;
 import com.lrdik.gulliverclassic.command.SizeCommand;
+import com.lrdik.gulliverclassic.item.ModItems;
+import com.lrdik.gulliverclassic.potion.ModPotions;
 import com.lrdik.gulliverclassic.size.SizeManager;
 import com.lrdik.gulliverclassic.sound.GulliverSounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -40,9 +44,15 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CampfireBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.storage.loot.LootPool;
+import net.minecraft.world.level.storage.loot.entries.LootItem;
+import net.minecraft.world.level.storage.loot.functions.SetPotionFunction;
+import net.minecraft.world.level.storage.loot.predicates.LootItemRandomChanceCondition;
+import net.minecraft.world.level.storage.loot.providers.number.ConstantValue;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.event.LootTableLoadEvent;
 import net.neoforged.neoforge.event.PlayLevelSoundEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
@@ -77,6 +87,52 @@ public final class GulliverEvents {
     @SubscribeEvent
     public void onPlaySoundAtPosition(PlayLevelSoundEvent.AtPosition event) {
         GulliverSounds.handleSoundAtPosition(event);
+    }
+
+    /**
+     * Adds Gulliver Classic brews, potions, and rare elixirs to dungeon, mineshaft, temple, and witch loot tables.
+     */
+    @SubscribeEvent
+    public void onLootTableLoad(LootTableLoadEvent event) {
+        if (!Config.ENABLE_CHEST_LOOT.get()) {
+            return;
+        }
+
+        ResourceLocation name = event.getName();
+        if (!"minecraft".equals(name.getNamespace())) {
+            return;
+        }
+
+        String path = name.getPath();
+        boolean isDungeonChest = path.equals("chests/simple_dungeon")
+                || path.equals("chests/abandoned_mineshaft")
+                || path.equals("chests/desert_pyramid")
+                || path.equals("chests/jungle_temple")
+                || path.equals("chests/ruined_portal")
+                || path.equals("chests/woodland_mansion");
+        boolean isWitch = path.equals("entities/witch");
+
+        if (!isDungeonChest && !isWitch) {
+            return;
+        }
+
+        float chance = isWitch ? 0.14F : 0.35F;
+        LootPool pool = LootPool.lootPool()
+                .name("gulliverclassic_loot")
+                .setRolls(ConstantValue.exactly(1.0F))
+                .when(LootItemRandomChanceCondition.randomChance(chance))
+                .add(LootItem.lootTableItem(ModItems.SHRINK_STEW.get()).setWeight(5))
+                .add(LootItem.lootTableItem(ModItems.GROWTH_STEW.get()).setWeight(5))
+                .add(LootItem.lootTableItem(Items.POTION).apply(SetPotionFunction.setPotion(ModPotions.MINIFYING)).setWeight(4))
+                .add(LootItem.lootTableItem(Items.POTION).apply(SetPotionFunction.setPotion(ModPotions.EMBIGGENING)).setWeight(4))
+                .add(LootItem.lootTableItem(Items.SPLASH_POTION).apply(SetPotionFunction.setPotion(ModPotions.STRONG_MINIFYING)).setWeight(2))
+                .add(LootItem.lootTableItem(Items.SPLASH_POTION).apply(SetPotionFunction.setPotion(ModPotions.STRONG_EMBIGGENING)).setWeight(2))
+                .add(LootItem.lootTableItem(ModItems.TINY_ELIXIR.get()).setWeight(1))
+                .add(LootItem.lootTableItem(ModItems.GIANT_ELIXIR.get()).setWeight(1))
+                .add(LootItem.lootTableItem(ModItems.EQUILIBRIUM_ELIXIR.get()).setWeight(2))
+                .build();
+
+        event.getTable().addPool(pool);
     }
 
     @SubscribeEvent
@@ -159,6 +215,7 @@ public final class GulliverEvents {
                 result.ifRight(unit -> {
                     double sleepY = state.is(BlockTags.WOOL_CARPETS) ? pos.getY() + 0.08D : pos.getY() + 1.02D;
                     serverPlayer.teleportTo(pos.getX() + 0.5D, sleepY, pos.getZ() + 0.5D);
+                    GulliverAdvancements.grant(serverPlayer, "cozy_carpet", "slept");
                 });
             }
             event.setCancellationResult(InteractionResult.sidedSuccess(level.isClientSide()));
@@ -578,6 +635,9 @@ public final class GulliverEvents {
         float maxDamage = Mth.clamp((float) (scale * 1.4D + fallDistance * 0.65D), 3.0F, 18.0F);
 
         GulliverSounds.playGiantGroundSlam(giant, radius);
+        if (giant instanceof ServerPlayer serverPlayer) {
+            GulliverAdvancements.grant(serverPlayer, "titan_slam", "slam");
+        }
 
         AABB area = giant.getBoundingBox().inflate(radius, 2.0D, radius);
         List<LivingEntity> targets = giant.level().getEntitiesOfClass(
@@ -732,6 +792,9 @@ public final class GulliverEvents {
                     motion.z + look.z * horizontalBoost
             );
             player.resetFallDistance();
+            if (player instanceof ServerPlayer serverPlayer) {
+                GulliverAdvancements.grant(serverPlayer, "paper_pilot", "updraft");
+            }
             if (player.tickCount % 30 == 0) {
                 GulliverSounds.playPaperGlideRustle(player, true);
             }
@@ -801,9 +864,14 @@ public final class GulliverEvents {
             // Actively pushing into the wall climbs steadily upward
             player.setDeltaMovement(motion.x * 0.70D, 0.036D, motion.z * 0.70D);
             player.resetFallDistance();
+            if (player instanceof ServerPlayer serverPlayer) {
+                GulliverAdvancements.grant(serverPlayer, "slime_climber", "climbed");
+            }
             if (player.tickCount % 11 == 0) {
                 GulliverSounds.playTinySlimeSquish(player);
             }
+        } else if (player instanceof ServerPlayer serverPlayer && !player.onGround() && wallNormal != null && player.getY() > player.yo + 0.01D) {
+            GulliverAdvancements.grant(serverPlayer, "slime_climber", "climbed");
         }
     }
 
@@ -906,6 +974,10 @@ public final class GulliverEvents {
         player.setDeltaMovement(vx, nextY, vz);
         player.setOnGround(false);
         player.resetFallDistance();
+
+        if (player instanceof ServerPlayer serverPlayer) {
+            GulliverAdvancements.grant(serverPlayer, "lily_sailor", "sailed");
+        }
 
         if (speed > 0.015D && player.tickCount % 16 == 0) {
             GulliverSounds.playLilyPadPaddle(player, false);

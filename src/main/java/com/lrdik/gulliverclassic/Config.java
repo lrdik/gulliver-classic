@@ -81,6 +81,18 @@ public final class Config {
             .comment("Scale knockback, explosion blast push, thorny plant damage (cacti/berry bushes), and flowing water current push with size.")
             .define("enableSizePhysics", true);
 
+    public static final ModConfigSpec.BooleanValue ENABLE_SIZE_MINING_SPEED = BUILDER
+            .comment("Softly scale block mining speed with size (giants mine +20% to +60% faster, tiny players -14% to -40% slower).")
+            .define("enableSizeMiningSpeed", true);
+
+    public static final ModConfigSpec.BooleanValue ENABLE_ANTI_SUFFOCATION = BUILDER
+            .comment("Pause growth safely when a shrinking potion expires inside a tight tunnel until there is enough headroom.")
+            .define("enableAntiSuffocation", true);
+
+    public static final ModConfigSpec.BooleanValue ENABLE_CHEST_LOOT = BUILDER
+            .comment("Add Gulliver Classic brews, potions, and elixirs to dungeon, mineshaft, temple, and witch chest loot tables.")
+            .define("enableChestLoot", true);
+
     public static final ModConfigSpec SPEC = BUILDER.build();
 
     private Config() {

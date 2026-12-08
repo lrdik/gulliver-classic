@@ -1,15 +1,50 @@
 {
+  "itemGroup.gulliverclassic": "Gulliver Classic",
+
   "effect.gulliverclassic.embiggening": "Увеличение",
   "effect.gulliverclassic.minifying": "Уменьшение",
+
+  "item.gulliverclassic.growth_stew": "Грибная настойка роста",
+  "item.gulliverclassic.shrink_stew": "Грибная настойка сжатия",
+  "item.gulliverclassic.giant_elixir": "Эликсир вечного роста",
+  "item.gulliverclassic.tiny_elixir": "Эликсир вечного сжатия",
+  "item.gulliverclassic.equilibrium_elixir": "Антидот равновесия",
+
+  "tooltip.gulliverclassic.growth_stew": "Даёт Увеличение (2x) на 45 сек",
+  "tooltip.gulliverclassic.shrink_stew": "Даёт Уменьшение (0.5x) на 45 сек",
+  "tooltip.gulliverclassic.giant_elixir": "Навсегда удваивает ваш базовый размер (до 8x)",
+  "tooltip.gulliverclassic.tiny_elixir": "Навсегда уменьшает ваш базовый размер вдвое (до 0.125x)",
+  "tooltip.gulliverclassic.equilibrium_elixir": "Возвращает ваш размер в норму (1x)",
+
   "item.minecraft.potion.effect.embiggening": "Зелье увеличения",
   "item.minecraft.splash_potion.effect.embiggening": "Взрывное зелье увеличения",
   "item.minecraft.lingering_potion.effect.embiggening": "Туманное зелье увеличения",
   "item.minecraft.tipped_arrow.effect.embiggening": "Стрела увеличения",
+
   "item.minecraft.potion.effect.minifying": "Зелье уменьшения",
   "item.minecraft.splash_potion.effect.minifying": "Взрывное зелье уменьшения",
   "item.minecraft.lingering_potion.effect.minifying": "Туманное зелье уменьшения",
   "item.minecraft.tipped_arrow.effect.minifying": "Стрела уменьшения",
-  "itemGroup.gulliverclassic": "Gulliver Classic",
+
   "message.gulliverclassic.bed_too_big": "Эта кровать слишком огромная! Ложитесь спать на ковёр или блок шерсти.",
-  "subtitles.gulliverclassic.paper_glide": "Свист ветра в полёте"
+  "message.gulliverclassic.no_room_to_grow": "Недостаточно места для роста! Выйдите из узкого пространства.",
+  "message.gulliverclassic.permanent_size": "Ваш постоянный размер теперь: %s!",
+  "message.gulliverclassic.size_restored": "Ваш размер вернулся к норме (1x).",
+
+  "subtitles.gulliverclassic.paper_glide": "Свист ветра в полёте",
+
+  "advancement.gulliverclassic.root.title": "Gulliver Classic",
+  "advancement.gulliverclassic.root.desc": "Впервые измените свой размер с помощью настойки, зелья или эликсира.",
+  "advancement.gulliverclassic.paper_pilot.title": "Бумажный пилот",
+  "advancement.gulliverclassic.paper_pilot.desc": "Поймайте восходящий поток на листе бумаги над огнём, костром или лавой.",
+  "advancement.gulliverclassic.slime_climber.title": "Человек-слизь",
+  "advancement.gulliverclassic.slime_climber.desc": "Заберитесь по вертикальной стене со сгустком слизи, будучи лилипутом.",
+  "advancement.gulliverclassic.lily_sailor.title": "Капитан кувшинки",
+  "advancement.gulliverclassic.lily_sailor.desc": "Поплывите по воде на плоту из кувшинки, будучи лилипутом.",
+  "advancement.gulliverclassic.cozy_carpet.title": "Уютный коврик",
+  "advancement.gulliverclassic.cozy_carpet.desc": "Поспите ночью на ковре или блоке шерсти, будучи лилипутом.",
+  "advancement.gulliverclassic.forever_changed.title": "Новый облик",
+  "advancement.gulliverclassic.forever_changed.desc": "Выпейте эликсир вечного роста или вечного сжатия.",
+  "advancement.gulliverclassic.titan_slam.title": "Удар титана",
+  "advancement.gulliverclassic.titan_slam.desc": "Приземлитесь с высоты с зажатым Shift в форме гиганта, вызвав ударную волну."
 }

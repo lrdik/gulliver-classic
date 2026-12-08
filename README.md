@@ -2,7 +2,13 @@
 
 A classic **Gulliver's Mod** reimagining for **Minecraft 1.21.1 (NeoForge)** — shrink down to 1/8 size or grow up to 8x size with classic vanilla item interactions and survival mechanics.
 
-## Features (v0.7.0)
+## Features (v0.8.0)
+- **Early-Game Brews & Permanent Size Elixirs (`v0.8.0`)**:
+  - **Growth Brew / Shrink Brew**: Craftable on Day 1 (`Bowl + 2x Red/Brown Mushroom + Sugar`) for 45s of `2x` / `0.5x`.
+  - **Elixir of Eternal Growth / Shrinking**: (`Glass Bottle + 2x Red/Brown Mushroom + Gold Ingot + Amethyst Shard`) permanently doubles or halves your base size (resets on death or with **Equilibrium Antidote**).
+  - **Anti-Suffocation Protection**: Pauses growth safely if a shrinking potion expires inside a tight tunnel until you step into open space.
+  - **Soft Mining Speed Scaling**: Giants mine `+20%` to `+60%` faster; tiny players mine `-14%` to `-40%` slower.
+  - **Survival Advancements & Chest Loot**: Custom **Gulliver Classic** advancement tab (7 milestones) + brews, potions, and elixirs found in dungeon, mineshaft, temple, ruined portal, mansion, and witch loot.
 - **Size Potions & Effects** (dedicated **Gulliver Classic** Creative Tab, custom icons, Splash, Lingering & Tipped Arrows):
   - **Potion of Embiggening**: Awkward Potion + Red Mushroom (`2x` I, `+Glowstone` → `4x` II, `+Magma Cream` → `8x` III).
   - **Potion of Minifying**: Awkward Potion + Brown Mushroom (`0.5x` I, `+Glowstone` → `0.25x` II, `+Phantom Membrane` → `0.125x` III).

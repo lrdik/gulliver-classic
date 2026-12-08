@@ -1,0 +1,22 @@
+{
+  "parent": "gulliverclassic:root",
+  "display": {
+    "icon": {
+      "id": "minecraft:red_carpet"
+    },
+    "title": {
+      "translate": "advancement.gulliverclassic.cozy_carpet.title"
+    },
+    "description": {
+      "translate": "advancement.gulliverclassic.cozy_carpet.desc"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "slept": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

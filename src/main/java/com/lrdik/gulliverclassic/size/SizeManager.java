@@ -2,16 +2,21 @@ package com.lrdik.gulliverclassic.size;
 
 import com.lrdik.gulliverclassic.Config;
 import com.lrdik.gulliverclassic.GulliverClassic;
+import com.lrdik.gulliverclassic.advancement.GulliverAdvancements;
 import com.lrdik.gulliverclassic.effect.ModEffects;
 import net.minecraft.core.Holder;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.phys.AABB;
 
 public final class SizeManager {
     private static final ResourceLocation SCALE_MOD = GulliverClassic.id("scale");
@@ -24,6 +29,7 @@ public final class SizeManager {
     private static final ResourceLocation ATTACK_DAMAGE_MOD = GulliverClassic.id("attack_damage");
     private static final ResourceLocation ATTACK_KNOCKBACK_MOD = GulliverClassic.id("attack_knockback");
     private static final ResourceLocation KNOCKBACK_RESISTANCE_MOD = GulliverClassic.id("knockback_resistance");
+    private static final ResourceLocation MINING_SPEED_MOD = GulliverClassic.id("mining_speed");
 
     private static final double EPSILON = 0.002D;
     // Log-space step per tick (~12% per tick -> ~0.8s smooth transition for 4x change)
@@ -131,7 +137,29 @@ public final class SizeManager {
             }
         }
 
-        applyScaleAttributes(entity, clampScale(nextScale));
+        double clampedNext = clampScale(nextScale);
+
+        // Anti-suffocation: pause growth if growing right now would push the entity into solid ceiling/walls
+        if (Config.ENABLE_ANTI_SUFFOCATION.get()
+                && clampedNext > currentScale + EPSILON
+                && !canGrowSafely(entity, currentScale, clampedNext)) {
+            if (entity instanceof ServerPlayer player && player.tickCount % 40 == 0) {
+                player.displayClientMessage(Component.translatable("message.gulliverclassic.no_room_to_grow"), true);
+            }
+            return;
+        }
+
+        applyScaleAttributes(entity, clampedNext);
+    }
+
+    private static boolean canGrowSafely(LivingEntity entity, double currentScale, double nextScale) {
+        if (entity.noPhysics) {
+            return true;
+        }
+        float ratio = (float) (nextScale / Math.max(0.01D, currentScale));
+        EntityDimensions nextDims = entity.getDimensions(entity.getPose()).scale(ratio);
+        AABB nextBox = nextDims.makeBoundingBox(entity.position()).deflate(0.015D);
+        return entity.level().noCollision(entity, nextBox);
     }
 
     /**
@@ -215,6 +243,21 @@ public final class SizeManager {
             removeModifier(entity, Attributes.KNOCKBACK_RESISTANCE, KNOCKBACK_RESISTANCE_MOD);
         }
 
+        // Soft-balanced block mining speed: giants +20%..+60%, tiny players -14%..-40%
+        if (Config.ENABLE_SIZE_MINING_SPEED.get()) {
+            double log2 = Math.log(targetScale) / Math.log(2.0D);
+            double miningMod = targetScale > 1.0D
+                    ? Math.min(0.60D, log2 * 0.20D)
+                    : Math.max(-0.40D, log2 * 0.135D);
+            applyModifier(entity, Attributes.BLOCK_BREAK_SPEED, MINING_SPEED_MOD, miningMod, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+        } else {
+            removeModifier(entity, Attributes.BLOCK_BREAK_SPEED, MINING_SPEED_MOD);
+        }
+
+        if (entity instanceof ServerPlayer serverPlayer && Math.abs(targetScale - 1.0D) >= 0.1D) {
+            GulliverAdvancements.grant(serverPlayer, "root", "changed_size");
+        }
+
         if (Math.abs(previousScale - targetScale) >= EPSILON) {
             entity.refreshDimensions();
         }
@@ -231,6 +274,7 @@ public final class SizeManager {
         removeModifier(entity, Attributes.ATTACK_DAMAGE, ATTACK_DAMAGE_MOD);
         removeModifier(entity, Attributes.ATTACK_KNOCKBACK, ATTACK_KNOCKBACK_MOD);
         removeModifier(entity, Attributes.KNOCKBACK_RESISTANCE, KNOCKBACK_RESISTANCE_MOD);
+        removeModifier(entity, Attributes.BLOCK_BREAK_SPEED, MINING_SPEED_MOD);
     }
 
     private static void applyModifier(

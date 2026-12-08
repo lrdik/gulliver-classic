@@ -1,15 +1,50 @@
 {
+  "itemGroup.gulliverclassic": "Gulliver Classic",
+
   "effect.gulliverclassic.embiggening": "Embiggening",
   "effect.gulliverclassic.minifying": "Minifying",
+
+  "item.gulliverclassic.growth_stew": "Growth Brew",
+  "item.gulliverclassic.shrink_stew": "Shrink Brew",
+  "item.gulliverclassic.giant_elixir": "Elixir of Eternal Growth",
+  "item.gulliverclassic.tiny_elixir": "Elixir of Eternal Shrinking",
+  "item.gulliverclassic.equilibrium_elixir": "Equilibrium Antidote",
+
+  "tooltip.gulliverclassic.growth_stew": "Grants Embiggening (2x) for 45s",
+  "tooltip.gulliverclassic.shrink_stew": "Grants Minifying (0.5x) for 45s",
+  "tooltip.gulliverclassic.giant_elixir": "Permanently doubles your base size (up to 8x)",
+  "tooltip.gulliverclassic.tiny_elixir": "Permanently halves your base size (down to 0.125x)",
+  "tooltip.gulliverclassic.equilibrium_elixir": "Restores your size back to normal (1x)",
+
   "item.minecraft.potion.effect.embiggening": "Potion of Embiggening",
   "item.minecraft.splash_potion.effect.embiggening": "Splash Potion of Embiggening",
   "item.minecraft.lingering_potion.effect.embiggening": "Lingering Potion of Embiggening",
   "item.minecraft.tipped_arrow.effect.embiggening": "Arrow of Embiggening",
+
   "item.minecraft.potion.effect.minifying": "Potion of Minifying",
   "item.minecraft.splash_potion.effect.minifying": "Splash Potion of Minifying",
   "item.minecraft.lingering_potion.effect.minifying": "Lingering Potion of Minifying",
   "item.minecraft.tipped_arrow.effect.minifying": "Arrow of Minifying",
-  "itemGroup.gulliverclassic": "Gulliver Classic",
+
   "message.gulliverclassic.bed_too_big": "This bed is way too huge! Try sleeping on a carpet or wool block.",
-  "subtitles.gulliverclassic.paper_glide": "Wind rushes past"
+  "message.gulliverclassic.no_room_to_grow": "Not enough room to grow! Move into an open space.",
+  "message.gulliverclassic.permanent_size": "Your permanent base size is now %s!",
+  "message.gulliverclassic.size_restored": "Your size has been restored to normal (1x).",
+
+  "subtitles.gulliverclassic.paper_glide": "Wind rushes past",
+
+  "advancement.gulliverclassic.root.title": "Gulliver Classic",
+  "advancement.gulliverclassic.root.desc": "Change your size for the first time with a brew, potion, or elixir.",
+  "advancement.gulliverclassic.paper_pilot.title": "Paper Pilot",
+  "advancement.gulliverclassic.paper_pilot.desc": "Glide on a sheet of Paper over fire, a campfire, or lava to catch a thermal updraft.",
+  "advancement.gulliverclassic.slime_climber.title": "Slime Climber",
+  "advancement.gulliverclassic.slime_climber.desc": "Climb up a vertical wall using a Slimeball while tiny.",
+  "advancement.gulliverclassic.lily_sailor.title": "Lily Pad Sailor",
+  "advancement.gulliverclassic.lily_sailor.desc": "Float across water on a Lily Pad raft while tiny.",
+  "advancement.gulliverclassic.cozy_carpet.title": "Cozy Carpet",
+  "advancement.gulliverclassic.cozy_carpet.desc": "Sleep on a wool block or carpet while tiny.",
+  "advancement.gulliverclassic.forever_changed.title": "Forever Changed",
+  "advancement.gulliverclassic.forever_changed.desc": "Drink an Elixir of Eternal Growth or Eternal Shrinking.",
+  "advancement.gulliverclassic.titan_slam.title": "Titan Slam",
+  "advancement.gulliverclassic.titan_slam.desc": "Land from a height while holding Shift as a giant to unleash a shockwave."
 }

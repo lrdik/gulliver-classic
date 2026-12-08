@@ -1,0 +1,22 @@
+{
+  "parent": "gulliverclassic:root",
+  "display": {
+    "icon": {
+      "id": "minecraft:paper"
+    },
+    "title": {
+      "translate": "advancement.gulliverclassic.paper_pilot.title"
+    },
+    "description": {
+      "translate": "advancement.gulliverclassic.paper_pilot.desc"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "updraft": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

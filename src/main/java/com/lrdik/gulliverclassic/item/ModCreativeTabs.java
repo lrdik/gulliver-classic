@@ -22,6 +22,13 @@ public final class ModCreativeTabs {
                     .title(Component.translatable("itemGroup.gulliverclassic"))
                     .icon(() -> PotionContents.createItemStack(Items.POTION, ModPotions.EMBIGGENING))
                     .displayItems((parameters, output) -> {
+                        // Early-game Day-1 brews & Permanent Size Elixirs
+                        output.accept(ModItems.GROWTH_STEW.get());
+                        output.accept(ModItems.SHRINK_STEW.get());
+                        output.accept(ModItems.GIANT_ELIXIR.get());
+                        output.accept(ModItems.TINY_ELIXIR.get());
+                        output.accept(ModItems.EQUILIBRIUM_ELIXIR.get());
+
                         for (DeferredHolder<Potion, Potion> potion : ModPotions.allPotions()) {
                             output.accept(PotionContents.createItemStack(Items.POTION, potion));
                         }

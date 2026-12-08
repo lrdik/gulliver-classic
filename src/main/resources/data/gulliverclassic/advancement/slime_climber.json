@@ -1,0 +1,22 @@
+{
+  "parent": "gulliverclassic:root",
+  "display": {
+    "icon": {
+      "id": "minecraft:slime_ball"
+    },
+    "title": {
+      "translate": "advancement.gulliverclassic.slime_climber.title"
+    },
+    "description": {
+      "translate": "advancement.gulliverclassic.slime_climber.desc"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "climbed": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

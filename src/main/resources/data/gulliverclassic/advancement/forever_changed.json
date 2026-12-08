@@ -1,0 +1,22 @@
+{
+  "parent": "gulliverclassic:root",
+  "display": {
+    "icon": {
+      "id": "gulliverclassic:tiny_elixir"
+    },
+    "title": {
+      "translate": "advancement.gulliverclassic.forever_changed.title"
+    },
+    "description": {
+      "translate": "advancement.gulliverclassic.forever_changed.desc"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "elixir": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "parent": "gulliverclassic:root",
+  "display": {
+    "icon": {
+      "id": "gulliverclassic:giant_elixir"
+    },
+    "title": {
+      "translate": "advancement.gulliverclassic.titan_slam.title"
+    },
+    "description": {
+      "translate": "advancement.gulliverclassic.titan_slam.desc"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "slam": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

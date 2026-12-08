@@ -1,0 +1,22 @@
+{
+  "display": {
+    "icon": {
+      "id": "gulliverclassic:shrink_stew"
+    },
+    "title": {
+      "translate": "advancement.gulliverclassic.root.title"
+    },
+    "description": {
+      "translate": "advancement.gulliverclassic.root.desc"
+    },
+    "background": "minecraft:textures/block/red_mushroom_block.png",
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "changed_size": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}
