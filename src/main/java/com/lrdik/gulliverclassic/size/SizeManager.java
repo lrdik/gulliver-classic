@@ -23,6 +23,7 @@ public final class SizeManager {
     private static final ResourceLocation SAFE_FALL_MOD = GulliverClassic.id("safe_fall");
     private static final ResourceLocation ATTACK_DAMAGE_MOD = GulliverClassic.id("attack_damage");
     private static final ResourceLocation ATTACK_KNOCKBACK_MOD = GulliverClassic.id("attack_knockback");
+    private static final ResourceLocation KNOCKBACK_RESISTANCE_MOD = GulliverClassic.id("knockback_resistance");
 
     private static final double EPSILON = 0.002D;
     // Log-space step per tick (~12% per tick -> ~0.8s smooth transition for 4x change)
@@ -202,8 +203,16 @@ public final class SizeManager {
         if (targetScale > 1.0D) {
             double knockbackBonus = (targetScale - 1.0D) * 0.45D;
             applyModifier(entity, Attributes.ATTACK_KNOCKBACK, ATTACK_KNOCKBACK_MOD, knockbackBonus, AttributeModifier.Operation.ADD_VALUE);
+
+            if (Config.ENABLE_SIZE_PHYSICS.get()) {
+                double kbResist = Math.min(0.85D, (targetScale - 1.0D) * 0.14D);
+                applyModifier(entity, Attributes.KNOCKBACK_RESISTANCE, KNOCKBACK_RESISTANCE_MOD, kbResist, AttributeModifier.Operation.ADD_VALUE);
+            } else {
+                removeModifier(entity, Attributes.KNOCKBACK_RESISTANCE, KNOCKBACK_RESISTANCE_MOD);
+            }
         } else {
             removeModifier(entity, Attributes.ATTACK_KNOCKBACK, ATTACK_KNOCKBACK_MOD);
+            removeModifier(entity, Attributes.KNOCKBACK_RESISTANCE, KNOCKBACK_RESISTANCE_MOD);
         }
 
         if (Math.abs(previousScale - targetScale) >= EPSILON) {
@@ -221,6 +230,7 @@ public final class SizeManager {
         removeModifier(entity, Attributes.SAFE_FALL_DISTANCE, SAFE_FALL_MOD);
         removeModifier(entity, Attributes.ATTACK_DAMAGE, ATTACK_DAMAGE_MOD);
         removeModifier(entity, Attributes.ATTACK_KNOCKBACK, ATTACK_KNOCKBACK_MOD);
+        removeModifier(entity, Attributes.KNOCKBACK_RESISTANCE, KNOCKBACK_RESISTANCE_MOD);
     }
 
     private static void applyModifier(

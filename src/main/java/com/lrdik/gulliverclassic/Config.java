@@ -69,6 +69,14 @@ public final class Config {
             .comment("Subtle camera rumble when a giant walks or lands nearby.")
             .define("enableGiantCameraShake", true);
 
+    public static final ModConfigSpec.BooleanValue ENABLE_SIZE_METABOLISM = BUILDER
+            .comment("Tiny players get much more food value from snacks and lose hunger slowly; giants burn more hunger while sprinting.")
+            .define("enableSizeMetabolism", true);
+
+    public static final ModConfigSpec.BooleanValue ENABLE_SIZE_PHYSICS = BUILDER
+            .comment("Scale knockback, explosion blast push, thorny plant damage (cacti/berry bushes), and flowing water current push with size.")
+            .define("enableSizePhysics", true);
+
     public static final ModConfigSpec SPEC = BUILDER.build();
 
     private Config() {

@@ -16,6 +16,8 @@ import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -26,6 +28,8 @@ import net.minecraft.world.entity.animal.Ocelot;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.FishingHook;
+import net.minecraft.world.food.FoodData;
+import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameRules;
@@ -42,12 +46,16 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.PlayLevelSoundEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
 import net.neoforged.neoforge.event.entity.living.LivingEvent;
 import net.neoforged.neoforge.event.entity.living.LivingFallEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.entity.living.LivingKnockBackEvent;
 import net.neoforged.neoforge.event.entity.player.CanContinueSleepingEvent;
 import net.neoforged.neoforge.event.entity.player.CanPlayerSleepEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.level.ExplosionKnockbackEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import org.jetbrains.annotations.Nullable;
@@ -240,14 +248,136 @@ public final class GulliverEvents {
             return;
         }
 
+        if (!player.level().isClientSide() && Config.ENABLE_SIZE_METABOLISM.get() && !player.isCreative()) {
+            handleSizeMetabolismTick(player);
+        }
+
         if (!player.getAbilities().flying && SizeManager.isTiny(player)) {
             handlePaperGliding(player);
             handleSlimeClimbing(player);
             handleLilyPadRaft(player);
+            if (Config.ENABLE_SIZE_PHYSICS.get()) {
+                handleTinyWaterCurrent(player);
+            }
         }
 
         if (!player.level().isClientSide() && SizeManager.isGiant(player)) {
             handleGiantThrow(player);
+        }
+    }
+
+    /**
+     * Size-scaled eating: tiny players get far more nutrition from small snacks (e.g. a single berry or cookie),
+     * while giants need heartier meals to fill up.
+     */
+    @SubscribeEvent
+    public void onItemUseFinish(LivingEntityUseItemEvent.Finish event) {
+        if (!Config.ENABLE_SIZE_METABOLISM.get()) {
+            return;
+        }
+        if (!(event.getEntity() instanceof Player player) || player.level().isClientSide()) {
+            return;
+        }
+
+        FoodProperties food = event.getItem().getFoodProperties(player);
+        if (food == null || food.nutrition() <= 0) {
+            return;
+        }
+
+        double scale = SizeManager.getCurrentScale(player);
+        FoodData foodData = player.getFoodData();
+
+        if (scale <= 0.501D) {
+            // 0.5x -> ~1.6x, 0.25x -> ~2.5x, 0.125x -> ~4.0x food value
+            double mult = Mth.clamp(Math.pow(scale, -0.66D), 1.0D, 4.0D);
+            int bonusNutrition = (int) Math.round(food.nutrition() * (mult - 1.0D));
+            float bonusSaturation = (float) (food.saturation() * (mult - 1.0D));
+            int nextFood = Math.min(20, foodData.getFoodLevel() + bonusNutrition);
+            foodData.setFoodLevel(nextFood);
+            foodData.setSaturation(Math.min((float) nextFood, foodData.getSaturationLevel() + bonusSaturation));
+        } else if (scale >= 1.999D) {
+            // Giants get slightly less relative fullness from tiny snacks (always keeps at least +1)
+            double mult = Mth.clamp(Math.pow(scale, -0.35D), 0.50D, 0.85D);
+            int reduce = Math.min(food.nutrition() - 1, (int) Math.floor(food.nutrition() * (1.0D - mult)));
+            if (reduce > 0) {
+                int nextFood = Math.max(1, foodData.getFoodLevel() - reduce);
+                foodData.setFoodLevel(nextFood);
+                foodData.setSaturation(Math.min((float) nextFood, foodData.getSaturationLevel()));
+            }
+        }
+    }
+
+    /**
+     * Thorny plants (cacti, sweet berry bushes, thorns) hurt tiny players much more,
+     * while giant players barely feel berry bush prickles.
+     */
+    @SubscribeEvent
+    public void onLivingIncomingDamage(LivingIncomingDamageEvent event) {
+        if (!Config.ENABLE_SIZE_PHYSICS.get()) {
+            return;
+        }
+
+        LivingEntity entity = event.getEntity();
+        DamageSource source = event.getSource();
+        boolean isCactus = source.is(DamageTypes.CACTUS);
+        boolean isBerryBush = source.is(DamageTypes.SWEET_BERRY_BUSH);
+        boolean isThorns = source.is(DamageTypes.THORNS);
+        if (!isCactus && !isBerryBush && !isThorns) {
+            return;
+        }
+
+        double scale = SizeManager.getCurrentScale(entity);
+        if (scale <= 0.501D) {
+            // 0.5x -> ~1.37x, 0.25x -> ~1.87x, 0.125x -> 2.5x thorny damage
+            float mult = Mth.clamp((float) Math.pow(scale, -0.45D), 1.25F, 2.5F);
+            event.setAmount(event.getAmount() * mult);
+        } else if (scale >= 1.999D && isBerryBush) {
+            if (scale >= 3.999D) {
+                event.setCanceled(true);
+            } else {
+                event.setAmount(event.getAmount() * 0.35F);
+            }
+        }
+    }
+
+    /**
+     * Tiny entities fly farther when hit; giant entities shrug off knockback.
+     */
+    @SubscribeEvent
+    public void onLivingKnockBack(LivingKnockBackEvent event) {
+        if (!Config.ENABLE_SIZE_PHYSICS.get()) {
+            return;
+        }
+
+        double scale = SizeManager.getCurrentScale(event.getEntity());
+        if (scale <= 0.501D) {
+            float mult = Mth.clamp((float) Math.pow(scale, -0.30D), 1.15F, 1.85F);
+            event.setStrength(event.getStrength() * mult);
+        } else if (scale >= 1.999D) {
+            float mult = Mth.clamp((float) Math.pow(scale, -0.55D), 0.20F, 0.70F);
+            event.setStrength(event.getStrength() * mult);
+        }
+    }
+
+    /**
+     * Explosions launch tiny entities farther and barely budge giants.
+     */
+    @SubscribeEvent
+    public void onExplosionKnockback(ExplosionKnockbackEvent event) {
+        if (!Config.ENABLE_SIZE_PHYSICS.get()) {
+            return;
+        }
+        if (!(event.getAffectedEntity() instanceof LivingEntity living)) {
+            return;
+        }
+
+        double scale = SizeManager.getCurrentScale(living);
+        if (scale <= 0.501D) {
+            double mult = Mth.clamp(Math.pow(scale, -0.34D), 1.2D, 2.0D);
+            event.setKnockbackVelocity(event.getKnockbackVelocity().scale(mult));
+        } else if (scale >= 1.999D) {
+            double mult = Mth.clamp(Math.pow(scale, -0.55D), 0.22D, 0.68D);
+            event.setKnockbackVelocity(event.getKnockbackVelocity().scale(mult));
         }
     }
 
@@ -729,6 +859,47 @@ public final class GulliverEvents {
 
         if (speed > 0.015D && player.tickCount % 16 == 0) {
             GulliverSounds.playLilyPadPaddle(player, false);
+        }
+    }
+
+    private static void handleSizeMetabolismTick(Player player) {
+        double scale = SizeManager.getCurrentScale(player);
+        FoodData foodData = player.getFoodData();
+
+        if (scale <= 0.501D) {
+            // Tiny players burn much less hunger while moving and exploring
+            if (player.tickCount % 10 == 0 && foodData.getExhaustionLevel() > 0.05F) {
+                float keepRatio = scale <= 0.251D ? 0.42F : 0.60F;
+                foodData.setExhaustion(foodData.getExhaustionLevel() * keepRatio);
+            }
+        } else if (scale >= 1.999D) {
+            // Sprinting as a colossus burns extra energy
+            if (player.isSprinting() && player.walkDist > player.walkDistO + 0.01F) {
+                foodData.addExhaustion(0.009F * (float) (scale / 2.0D));
+            }
+        }
+    }
+
+    private static void handleTinyWaterCurrent(Player player) {
+        if (!player.isInWater()) {
+            return;
+        }
+        Level level = player.level();
+        BlockPos pos = player.blockPosition();
+        FluidState fluid = level.getFluidState(pos);
+        if (!fluid.is(FluidTags.WATER)) {
+            return;
+        }
+        Vec3 flow = fluid.getFlow(level, pos);
+        if (flow.lengthSqr() > 0.001D) {
+            double scale = SizeManager.getCurrentScale(player);
+            double pushStrength = Mth.clamp(0.025D / Math.max(0.125D, scale) * 0.22D, 0.015D, 0.050D);
+            Vec3 motion = player.getDeltaMovement();
+            player.setDeltaMovement(
+                    motion.x + flow.x * pushStrength,
+                    motion.y,
+                    motion.z + flow.z * pushStrength
+            );
         }
     }
 
