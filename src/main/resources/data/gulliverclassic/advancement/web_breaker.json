@@ -1,0 +1,22 @@
+{
+  "parent": "gulliverclassic:titan_slam",
+  "display": {
+    "icon": {
+      "id": "minecraft:cobweb"
+    },
+    "title": {
+      "translate": "advancement.gulliverclassic.web_breaker.title"
+    },
+    "description": {
+      "translate": "advancement.gulliverclassic.web_breaker.desc"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "broke_web": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

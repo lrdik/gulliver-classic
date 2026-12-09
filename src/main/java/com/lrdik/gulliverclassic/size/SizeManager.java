@@ -256,6 +256,9 @@ public final class SizeManager {
 
         if (entity instanceof ServerPlayer serverPlayer && Math.abs(targetScale - 1.0D) >= 0.1D) {
             GulliverAdvancements.grant(serverPlayer, "root", "changed_size");
+            if (targetScale <= 0.13D || targetScale >= 7.9D) {
+                GulliverAdvancements.grant(serverPlayer, "extreme_size", "reached_extreme");
+            }
         }
 
         if (Math.abs(previousScale - targetScale) >= EPSILON) {

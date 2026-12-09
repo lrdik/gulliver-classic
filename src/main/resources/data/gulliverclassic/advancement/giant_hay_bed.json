@@ -1,0 +1,22 @@
+{
+  "parent": "gulliverclassic:cozy_carpet",
+  "display": {
+    "icon": {
+      "id": "minecraft:hay_block"
+    },
+    "title": {
+      "translate": "advancement.gulliverclassic.giant_hay_bed.title"
+    },
+    "description": {
+      "translate": "advancement.gulliverclassic.giant_hay_bed.desc"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "slept_hay": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

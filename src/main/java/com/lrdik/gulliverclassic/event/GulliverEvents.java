@@ -245,6 +245,9 @@ public final class GulliverEvents {
                         SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.9F,
                         Mth.clamp((float) (0.72D - scale * 0.03D), 0.45F, 0.68F));
             }
+            if (player instanceof ServerPlayer serverPlayer) {
+                GulliverAdvancements.grant(serverPlayer, "giant_cleave", "cleaved");
+            }
         } finally {
             performingGiantCleave = false;
         }
@@ -376,7 +379,10 @@ public final class GulliverEvents {
                             serverPlayer.displayClientMessage(problem.getMessage(), true);
                         }
                     });
-                    result.ifRight(unit -> serverPlayer.teleportTo(bedCenter.x, bedCenter.y, bedCenter.z));
+                    result.ifRight(unit -> {
+                        serverPlayer.teleportTo(bedCenter.x, bedCenter.y, bedCenter.z);
+                        GulliverAdvancements.grant(serverPlayer, "giant_hay_bed", "slept_hay");
+                    });
                 }
                 event.setCancellationResult(InteractionResult.sidedSuccess(level.isClientSide()));
                 event.setCanceled(true);
@@ -726,6 +732,9 @@ public final class GulliverEvents {
         if (!level.isClientSide()) {
             level.playSound(null, player.getX(), player.getY(), player.getZ(),
                     SoundEvents.FISHING_BOBBER_RETRIEVE, SoundSource.PLAYERS, 0.8F, 1.35F);
+            if (player instanceof ServerPlayer serverPlayer) {
+                GulliverAdvancements.grant(serverPlayer, "tiny_grapple", "grappled");
+            }
         }
     }
 
@@ -1291,6 +1300,8 @@ public final class GulliverEvents {
 
     /**
      * Tiny honey climbing (without needing a slimeball) & extra sticky cobwebs.
+     * Note: HoneyBlock has a 1-pixel inset collision box (1..15), so tiny players stand INSIDE
+     * the HoneyBlock's BlockPos when touching its side — checking an expanded AABB catches it reliably!
      */
     private static void handleHoneyAndCobwebs(Player player) {
         if (!Config.ENABLE_HONEY_AND_COBWEBS.get()) {
@@ -1310,54 +1321,42 @@ public final class GulliverEvents {
             return;
         }
 
-        Vec3 honeyNormal = findAdjacentBlockNormal(player, Blocks.HONEY_BLOCK);
-        if (honeyNormal == null) {
+        if (!isTouchingHoneyBlock(player)) {
             return;
         }
 
         Vec3 motion = player.getDeltaMovement();
         if (player.isShiftKeyDown()) {
-            player.setDeltaMovement(
-                    motion.x * 0.65D + honeyNormal.x * 0.004D,
-                    0.0D,
-                    motion.z * 0.65D + honeyNormal.z * 0.004D
-            );
+            // Cling firmly to the honey block face with ONLY Shift
+            player.setDeltaMovement(motion.x * 0.65D, 0.0D, motion.z * 0.65D);
             player.resetFallDistance();
         } else if (player.horizontalCollision) {
-            player.setDeltaMovement(motion.x * 0.65D, 0.032D, motion.z * 0.65D);
+            // Climb steadily up the honey block without needing a slimeball!
+            player.setDeltaMovement(motion.x * 0.68D, 0.045D, motion.z * 0.68D);
             player.resetFallDistance();
+            if (level.isClientSide() && player.tickCount % 14 == 0 && Config.ENABLE_SIZE_SOUNDS.get()) {
+                level.playLocalSound(player.getX(), player.getY(), player.getZ(),
+                        SoundEvents.HONEY_BLOCK_SLIDE, SoundSource.PLAYERS, 0.25F, 1.55F, false);
+            }
+            if (player instanceof ServerPlayer serverPlayer) {
+                GulliverAdvancements.grant(serverPlayer, "honey_hands", "climbed_honey");
+            }
+        } else if (player instanceof ServerPlayer serverPlayer && !player.onGround() && player.getY() > player.yo + 0.01D) {
+            GulliverAdvancements.grant(serverPlayer, "honey_hands", "climbed_honey");
         }
     }
 
-    @Nullable
-    private static Vec3 findAdjacentBlockNormal(Player player, Block targetBlock) {
+    private static boolean isTouchingHoneyBlock(Player player) {
         Level level = player.level();
-        AABB box = player.getBoundingBox();
-        double probe = Math.max(0.04D, 0.10D * player.getScale());
-        double sumX = 0.0D;
-        double sumZ = 0.0D;
-
-        for (Direction dir : Direction.Plane.HORIZONTAL) {
-            AABB shifted = box.move(dir.getStepX() * probe, 0.0D, dir.getStepZ() * probe);
-            BlockPos minPos = BlockPos.containing(shifted.minX, shifted.minY + 0.02D, shifted.minZ);
-            BlockPos maxPos = BlockPos.containing(shifted.maxX, shifted.maxY - 0.02D, shifted.maxZ);
-            boolean hit = false;
-            for (BlockPos pos : BlockPos.betweenClosed(minPos, maxPos)) {
-                if (level.getBlockState(pos).is(targetBlock)) {
-                    hit = true;
-                    break;
-                }
-            }
-            if (hit) {
-                sumX += dir.getStepX();
-                sumZ += dir.getStepZ();
+        AABB box = player.getBoundingBox().inflate(0.08D, 0.0D, 0.08D);
+        BlockPos minPos = BlockPos.containing(box.minX, box.minY + 0.01D, box.minZ);
+        BlockPos maxPos = BlockPos.containing(box.maxX, box.maxY - 0.01D, box.maxZ);
+        for (BlockPos pos : BlockPos.betweenClosed(minPos, maxPos)) {
+            if (level.getBlockState(pos).is(Blocks.HONEY_BLOCK)) {
+                return true;
             }
         }
-
-        if (sumX == 0.0D && sumZ == 0.0D) {
-            return null;
-        }
-        return new Vec3(sumX, 0.0D, sumZ).normalize();
+        return false;
     }
 
     /**
@@ -1373,10 +1372,16 @@ public final class GulliverEvents {
         BlockPos minPos = BlockPos.containing(box.minX, box.minY, box.minZ);
         BlockPos maxPos = BlockPos.containing(box.maxX, box.maxY, box.maxZ);
 
+        boolean brokeAny = false;
         for (BlockPos pos : BlockPos.betweenClosed(minPos, maxPos)) {
             if (level.getBlockState(pos).is(Blocks.COBWEB)) {
-                level.destroyBlock(pos, true, giant);
+                if (level.destroyBlock(pos, true, giant)) {
+                    brokeAny = true;
+                }
             }
+        }
+        if (brokeAny && giant instanceof ServerPlayer serverPlayer) {
+            GulliverAdvancements.grant(serverPlayer, "web_breaker", "broke_web");
         }
     }
 
@@ -1397,7 +1402,6 @@ public final class GulliverEvents {
         }
 
         double scale = SizeManager.getCurrentScale(player);
-        // Smoothly rotating world wind direction + organic gusts
         double windAngle = (level.getGameTime() / 2400.0D) * (Math.PI * 2.0D);
         double gust = 0.55D + 0.45D * Math.sin(level.getGameTime() * 0.045D);
         double stormMult = level.isThundering() ? 1.65D : 1.0D;
@@ -1412,6 +1416,10 @@ public final class GulliverEvents {
 
         Vec3 motion = player.getDeltaMovement();
         player.setDeltaMovement(motion.x + wx, motion.y, motion.z + wz);
+
+        if (glidingPaper && player instanceof ServerPlayer serverPlayer) {
+            GulliverAdvancements.grant(serverPlayer, "storm_rider", "wind_glided");
+        }
     }
 
     private static boolean isHolding(Player player, Item item) {

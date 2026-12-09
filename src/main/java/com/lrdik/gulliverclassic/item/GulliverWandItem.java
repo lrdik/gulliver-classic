@@ -1,10 +1,12 @@
 package com.lrdik.gulliverclassic.item;
 
+import com.lrdik.gulliverclassic.advancement.GulliverAdvancements;
 import com.lrdik.gulliverclassic.size.SizeManager;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
@@ -110,6 +112,9 @@ public class GulliverWandItem extends Item {
                 Component.translatable("message.gulliverclassic.wand_resized", target.getDisplayName(), formatScale(nextScale)),
                 true
         );
+        if (player instanceof ServerPlayer serverPlayer) {
+            GulliverAdvancements.grant(serverPlayer, "wand_master", "used_wand");
+        }
         return InteractionResult.CONSUME;
     }
 

@@ -1,0 +1,22 @@
+{
+  "parent": "gulliverclassic:forever_changed",
+  "display": {
+    "icon": {
+      "id": "minecraft:amethyst_shard"
+    },
+    "title": {
+      "translate": "advancement.gulliverclassic.extreme_size.title"
+    },
+    "description": {
+      "translate": "advancement.gulliverclassic.extreme_size.desc"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "reached_extreme": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

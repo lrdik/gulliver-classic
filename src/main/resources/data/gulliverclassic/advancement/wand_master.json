@@ -1,0 +1,22 @@
+{
+  "parent": "gulliverclassic:forever_changed",
+  "display": {
+    "icon": {
+      "id": "gulliverclassic:gulliver_wand"
+    },
+    "title": {
+      "translate": "advancement.gulliverclassic.wand_master.title"
+    },
+    "description": {
+      "translate": "advancement.gulliverclassic.wand_master.desc"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "used_wand": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

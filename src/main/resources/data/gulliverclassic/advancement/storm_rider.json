@@ -1,0 +1,22 @@
+{
+  "parent": "gulliverclassic:paper_pilot",
+  "display": {
+    "icon": {
+      "id": "minecraft:feather"
+    },
+    "title": {
+      "translate": "advancement.gulliverclassic.storm_rider.title"
+    },
+    "description": {
+      "translate": "advancement.gulliverclassic.storm_rider.desc"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "wind_glided": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

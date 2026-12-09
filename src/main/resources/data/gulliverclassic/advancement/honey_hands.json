@@ -1,0 +1,22 @@
+{
+  "parent": "gulliverclassic:slime_climber",
+  "display": {
+    "icon": {
+      "id": "minecraft:honey_block"
+    },
+    "title": {
+      "translate": "advancement.gulliverclassic.honey_hands.title"
+    },
+    "description": {
+      "translate": "advancement.gulliverclassic.honey_hands.desc"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "climbed_honey": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

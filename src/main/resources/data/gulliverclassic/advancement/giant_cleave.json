@@ -1,0 +1,22 @@
+{
+  "parent": "gulliverclassic:titan_slam",
+  "display": {
+    "icon": {
+      "id": "minecraft:iron_sword"
+    },
+    "title": {
+      "translate": "advancement.gulliverclassic.giant_cleave.title"
+    },
+    "description": {
+      "translate": "advancement.gulliverclassic.giant_cleave.desc"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "cleaved": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "parent": "gulliverclassic:root",
+  "display": {
+    "icon": {
+      "id": "minecraft:fishing_rod"
+    },
+    "title": {
+      "translate": "advancement.gulliverclassic.tiny_grapple.title"
+    },
+    "description": {
+      "translate": "advancement.gulliverclassic.tiny_grapple.desc"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "grappled": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}
