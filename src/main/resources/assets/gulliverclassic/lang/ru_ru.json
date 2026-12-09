@@ -101,5 +101,8 @@
   "gulliverclassic.configuration.enableWeatherWind": "Порывы ветра в дождь, снег и грозу",
   "gulliverclassic.configuration.enableHoneyAndCobwebs": "Лазание по мёду и физика паутины",
   "gulliverclassic.configuration.enableWanderingTraderDeals": "Товары у Бродячего торговца",
-  "gulliverclassic.configuration.enableGiantCleave": "Размашистый удар гиганта"
+  "gulliverclassic.configuration.enableGiantCleave": "Размашистый удар гиганта",
+  "gulliverclassic.configuration.enableGiant3x3Mining": "Добыча 3×3 для гиганта (4x+)",
+  "gulliverclassic.configuration.enableWildScaledMobs": "Редкие дикие лилипуты и гиганты (выкл. по умолч.)",
+  "gulliverclassic.configuration.wildScaledMobChance": "Шанс спавна разноразмерных мобов"
 }

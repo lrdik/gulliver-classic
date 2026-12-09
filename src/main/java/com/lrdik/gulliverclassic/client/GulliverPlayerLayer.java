@@ -123,10 +123,16 @@ public class GulliverPlayerLayer extends RenderLayer<AbstractClientPlayer, Playe
         if (player.horizontalCollision) {
             return true;
         }
-        // Keep climbing pose active while clinging (Shift) OR slowly descending down the wall
+        if (GulliverEvents.findClimbedWallNormal(player) == null) {
+            return false;
+        }
+        // Remote players don't receive horizontalCollision on clients, so rely on wall proximity + air/vertical motion
+        if (!player.isLocalPlayer()) {
+            return !player.onGround() || player.getY() > player.yo + 0.004D;
+        }
+        // Local player: keep climbing pose active while clinging (Shift) OR slowly descending down the wall
         return !player.onGround()
-                && (player.isShiftKeyDown() || player.getDeltaMovement().y <= 0.08D)
-                && GulliverEvents.findClimbedWallNormal(player) != null;
+                && (player.isShiftKeyDown() || player.getDeltaMovement().y <= 0.08D);
     }
 
     public static boolean isClimbingHoney(Player player) {
@@ -138,8 +144,13 @@ public class GulliverPlayerLayer extends RenderLayer<AbstractClientPlayer, Playe
         if (!GulliverEvents.isTouchingHoneyBlock(player)) {
             return false;
         }
-        return player.horizontalCollision
-                || (!player.onGround() && (player.isShiftKeyDown() || player.getDeltaMovement().y <= 0.08D));
+        if (player.horizontalCollision) {
+            return true;
+        }
+        if (!player.isLocalPlayer()) {
+            return !player.onGround() || player.getY() > player.yo + 0.004D;
+        }
+        return !player.onGround() && (player.isShiftKeyDown() || player.getDeltaMovement().y <= 0.08D);
     }
 
     public static boolean isClimbingWall(Player player) {

@@ -117,6 +117,18 @@ public final class Config {
             .comment("Giant players (scale >= 2.0) perform wide sweeping cleave attacks that hit nearby enemies in front of them.")
             .define("enableGiantCleave", true);
 
+    public static final ModConfigSpec.BooleanValue ENABLE_GIANT_3X3_MINING = BUILDER
+            .comment("Giant players (scale >= 4.0) mine a 3x3 area matching their held tool (hold Shift to mine a single block).")
+            .define("enableGiant3x3Mining", true);
+
+    public static final ModConfigSpec.BooleanValue ENABLE_WILD_SCALED_MOBS = BUILDER
+            .comment("Allow naturally spawning non-boss mobs to rarely appear as tiny or giant variants (disabled by default).")
+            .define("enableWildScaledMobs", false);
+
+    public static final ModConfigSpec.DoubleValue WILD_SCALED_MOB_CHANCE = BUILDER
+            .comment("Spawn chance for wild tiny/giant mobs when enableWildScaledMobs is true (0.04 = 4%).")
+            .defineInRange("wildScaledMobChance", 0.04, 0.0, 0.5);
+
     public static final ModConfigSpec SPEC = BUILDER.build();
 
     private Config() {

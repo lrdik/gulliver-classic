@@ -1,52 +1,42 @@
 # Gulliver Classic
 
-A classic **Gulliver's Mod** reimagining for **Minecraft 1.21.1 (NeoForge)** — shrink down to 1/8 size or grow up to 8x size with classic vanilla item interactions, survival mechanics, and dynamic audio.
+A faithful modern reimagining of the classic **Gulliver's Mod** for **Minecraft 1.21.1 (NeoForge)** — shrink down to `0.125x` (`1/8` scale) or tower over the world at `8x` scale with full survival progression, custom 1st/3rd-person animations, physics, audio, and 15 advancements.
 
-## Features (v1.0.0)
+---
 
-### Size Progression & Items
-- **Early-Game Day-1 Brews**:
-  - **Growth Brew** (`Bowl + 2x Red Mushroom + Sugar`) — `2x` size for 45s.
-  - **Shrink Brew** (`Bowl + 2x Brown Mushroom + Sugar`) — `0.5x` size for 45s.
-- **Brewing Stand Potions** (Normal, Long, Strong II, Extreme III, Splash, Lingering & Tipped Arrows):
-  - **Potion of Embiggening**: `Awkward + Red Mushroom` (`2x`) → `+Glowstone` (`4x`) → `+Magma Cream` (`8x`).
-  - **Potion of Minifying**: `Awkward + Brown Mushroom` (`0.5x`) → `+Glowstone` (`0.25x`) → `+Phantom Membrane` (`0.125x`).
-- **Permanent Size Elixirs**:
-  - **Elixir of Eternal Growth / Shrinking** (`Glass Bottle + 2x Red/Brown Mushroom + Gold Ingot + Amethyst Shard`) — permanently doubles or halves your base size.
-  - **Equilibrium Antidote** (`Glass Bottle + Red Mushroom + Brown Mushroom + Sugar`) — restores `1x` size.
-- **Gulliver's Wand** (`Red Mushroom + Amethyst Shard + Brown Mushroom`, `Blaze Rod`, `Gold Ingot`):
-  - Right-click any non-boss mob to shrink it (`0.25x`), or `Shift + Right-click` to grow it (`4x`). Balanced with 24 durability (repaired with Amethyst Shards), 2.5s cooldown, and boss immunity.
-- **Commands**: `/size <scale> [targets]`, `/size get [target]`, `/size reset [targets]`.
-- **Smooth Growth & Anti-Suffocation**: Log-space animated transitions; pauses growth safely if a shrinking potion expires inside a tight tunnel until there is room.
-- **In-Game Config Screen**: Customize scale limits and toggle any mechanic directly from the Mods menu.
+## Features
 
-### Tiny Explorer Survival (`<= 0.5x`)
-- **Paper Parachute & Thermal Updrafts**: Hold Paper overhead (custom 1st- & 3rd-person animations + custom breathy wind audio) to glide safely and soar upward over fire, lit campfires, or lava.
-- **Slimeball & Honey Wall Climbing**: Climb vertical walls slowly with 2D block-anchored hand animations; hold `Shift` alone to cling stationary. Climb **Honey Blocks** even without a Slimeball!
-- **Lily Pad Raft & Heavy Water**: Tiny players sink in water without a Lily Pad; hold a Lily Pad to paddle calmly across the surface (`Shift` to brake & submerge underwater).
-- **Fishing Rod Grapple**: Cast onto a block or mob and reel in to launch yourself toward the bobber.
-- **Weather Wind & Cobwebs**: Rain, snow, and thunderstorms create wind gusts that carry tiny players (3x stronger on a Paper parachute; hold `Shift` on ground to brace). Cobwebs stick even harder when tiny.
-- **Small Predators, Tall Grass Stealth & Wool Beds**: Stray cats, ocelots, foxes, and chickens hunt tiny players; hide/crouch in grass or flowers to drop aggro; sleep on wool blocks or carpets instead of giant beds.
-- **Metabolism & Thorns**: Tiny snacks grant up to `4x` nutrition and hunger drains slowly; cacti and sweet berry bushes hurt much more.
+### Size System & Progression
+- **Smooth Scale Range (`0.125x` – `8.0x`)** with log-space smooth transitions, dynamic attribute scaling (reach, step height, speed, jump, knockback, safe fall, soft-balanced mining speed), and **anti-suffocation** growth pause in tight tunnels.
+- **Day-1 Mushroom Brews**: *Growth Stew* (red mushrooms + bowl + sugar) and *Shrink Stew* (brown mushrooms + bowl + sugar) — temporary `2x` / `0.5x` size without needing a Brewing Stand.
+- **Potions (Tiers I, II, III)**: Brewable *Embiggening* & *Minifying* potions up to **Extreme III** (`8x` via Magma Cream, `0.125x` via Phantom Membrane), plus Splash, Lingering, and Tipped Arrows.
+- **Eternal Elixirs**: *Elixir of the Titan*, *Elixir of the Lilliputian*, and *Equilibrium Antidote* for permanent size changes that persist across death (configurable).
+- **Gulliver's Wand**: Balanced late-game wand (`24` durability, repaired with Amethyst Shards, `2.5s` cooldown) to resize non-boss mobs from `0.25x` to `4x` (Right-Click to grow, Shift + Right-Click to shrink).
+- **World Integration**: Dungeon, mineshaft, temple, mansion, and witch loot; Wandering Trader deals; vanilla Recipe Book unlocks as you discover ingredients; and **15 Survival Advancements**.
 
-### Giant Colossus (`>= 2.0x`)
-- **Scaled Hay Bale Beds**: Regular beds are too tiny — build a flat **Hay Bale** mattress matching your size (`2×4` at `2x`, `3×8` at `4x`, `5×15` at `8x`) and right-click with an empty hand to sleep!
-- **Sweeping Cleave Attacks**: Fully-charged melee swings cleave nearby enemies with wide knockback and bass sweep effects.
-- **Ground Slam Shockwave**: Land from a height (`>= 1.5` blocks) while holding `Shift` to unleash a shockwave that damages and launches nearby mobs.
-- **Stomping, Trampling & Cobweb Breaking**: Crush smaller mobs, trample farmland/plants, and tear straight through cobwebs on the move.
-- **Heavy Mass & Audio**: Deep bass default block footsteps with ground dust rings, subtle camera rumble, up to `85%` knockback resistance, and faster mining speed (`+20%` to `+60%`).
+### Tiny Explorer (`<= 0.5x`)
+- **Paper Parachute**: Hold Paper overhead (1st & 3rd person) to glide safely and ride thermal updrafts over fire, lit campfires, and lava.
+- **Slimeball & Honey Wall Climbing**: Climb any wall with a Slimeball — or climb Honey Blocks bare-handed — with full 2D wall-anchored 1st/3rd-person animations. Press **W** to climb up, **Shift** to cling in place (and crawl sideways with **A/D**), release keys to **slowly descend** like a ladder, or press **S/Space** to detach.
+- **Lily Pad Raft**: Tiny players sink in water unless holding a Lily Pad to float and paddle across the surface (hold **Shift** to submerge & brake).
+- **Fishing Rod Grapple**: Cast onto blocks or entities and reel in to launch yourself across gaps.
+- **Tiny World Physics**: Ant-physics soft landing (reduced fall damage), flowing water currents, rain/snow/storm wind gusts, extra-sticky cobwebs, tall grass & crop stealth, wool/carpet sleeping, tiny predators (untamed cats, ocelots, foxes, chickens), and efficient tiny metabolism.
 
-### World Integration
-- **Gulliver Classic** Creative Tab & 7-milestone Survival Advancement tab.
-- **Dungeon, Mineshaft, Temple, Mansion & Witch Loot** + **Wandering Trader** emerald deals.
+### Towering Giant (`>= 2.0x`)
+- **Colossus Combat & Movement**: Stomping smaller mobs underfoot, trampling crops/grass/farmland, wide **Sweeping Cleave** melee attacks, **Ground Slam** shockwave on Shift-landing (with subtle camera rumble), tearing straight through cobwebs, and **3×3 Area Mining** at `4x+` (hold **Shift** for precision single-block mining).
+- **Giant Hay Bale Beds**: Regular beds are too tiny — build a size-scaled Hay Bale mattress (`2×4` at `2x`, `3×8` at `4x`, `5×15` at `8x`) to sleep.
+- **Bass Audio & Dust**: Deep pitch-scaled vanilla block footsteps, landing thuds, dust rings, and size-scaled voice/interaction pitch.
 
-## Building & Running
-Requires **Java 21**.
+### Optional & Configurable
+- Every mechanic is toggleable via the in-game **NeoForge Config Screen** (`Mods -> Gulliver Classic -> Config`), including optional **Rare Wild Tiny & Giant Mobs** (off by default).
+- Commands: `/size <scale> [targets]`, `/size get [target]`, `/size reset [targets]`.
+- Full **English** and **Russian** (`ru_ru`) localization.
 
-```bash
-# Build mod jar (output in build/libs/)
-./gradlew build
+---
 
-# Launch Minecraft dev client
-./gradlew runClient
-```
+## Requirements
+- **Minecraft**: `1.21.1`
+- **Mod Loader**: **NeoForge** `21.1.0+`
+- **Java**: `21`
+
+## License
+MIT License — see [LICENSE](LICENSE).

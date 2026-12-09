@@ -101,5 +101,8 @@
   "gulliverclassic.configuration.enableWeatherWind": "Rain, Snow & Storm Wind Gusts",
   "gulliverclassic.configuration.enableHoneyAndCobwebs": "Honey Climbing & Cobweb Physics",
   "gulliverclassic.configuration.enableWanderingTraderDeals": "Wandering Trader Gulliver Deals",
-  "gulliverclassic.configuration.enableGiantCleave": "Giant Sweeping Cleave Attacks"
+  "gulliverclassic.configuration.enableGiantCleave": "Giant Sweeping Cleave Attacks",
+  "gulliverclassic.configuration.enableGiant3x3Mining": "Giant 3x3 Area Mining (4x+)",
+  "gulliverclassic.configuration.enableWildScaledMobs": "Rare Wild Tiny & Giant Mobs (Off by Default)",
+  "gulliverclassic.configuration.wildScaledMobChance": "Wild Scaled Mob Spawn Chance"
 }

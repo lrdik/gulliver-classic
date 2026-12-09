@@ -60,10 +60,12 @@ import net.minecraft.world.level.storage.loot.providers.number.ConstantValue;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.event.LootTableLoadEvent;
 import net.neoforged.neoforge.event.PlayLevelSoundEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
 import net.neoforged.neoforge.event.entity.living.LivingEvent;
 import net.neoforged.neoforge.event.entity.living.LivingFallEvent;
@@ -75,6 +77,7 @@ import net.neoforged.neoforge.event.entity.player.CanPlayerSleepEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerFlyableFallEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.level.ExplosionKnockbackEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
@@ -85,6 +88,7 @@ import java.util.List;
 
 public final class GulliverEvents {
     private static boolean performingGiantCleave = false;
+    private static boolean performingGiantMining = false;
 
     @SubscribeEvent
     public void onRegisterCommands(RegisterCommandsEvent event) {
@@ -260,6 +264,28 @@ public final class GulliverEvents {
         }
 
         SizeManager.updateEntityScale(living);
+
+        // Optional wild scaled mobs (disabled by default in Config)
+        if (Config.ENABLE_WILD_SCALED_MOBS.get()
+                && !event.loadedFromDisk()
+                && living instanceof Mob mob
+                && !mob.getType().is(Tags.EntityTypes.BOSSES)
+                && Math.abs(SizeManager.getBaseScale(mob) - 1.0D) < 0.01D) {
+            double chance = Config.WILD_SCALED_MOB_CHANCE.get();
+            if (chance > 0.0D && event.getLevel().random.nextDouble() < chance) {
+                boolean giant = event.getLevel().random.nextBoolean();
+                double newScale = giant
+                        ? (event.getLevel().random.nextBoolean() ? 2.0D : 2.5D)
+                        : (event.getLevel().random.nextBoolean() ? 0.5D : 0.35D);
+                SizeManager.setBaseScale(mob, newScale);
+                var maxHealth = mob.getAttribute(Attributes.MAX_HEALTH);
+                if (maxHealth != null) {
+                    double hpMult = giant ? (newScale >= 2.4D ? 1.8D : 1.45D) : 0.72D;
+                    maxHealth.setBaseValue(Math.max(4.0D, maxHealth.getBaseValue() * hpMult));
+                    mob.setHealth(mob.getMaxHealth());
+                }
+            }
+        }
 
         if (living instanceof Cat cat) {
             cat.goalSelector.addGoal(2, new HuntTinyPlayerGoal(cat, 1.30D, 2.5F, 10.0D, true));
@@ -749,8 +775,104 @@ public final class GulliverEvents {
             return;
         }
 
+        // Ant-physics soft landing: tiny entities take significantly reduced fall damage
+        if (Config.ENABLE_SIZE_PHYSICS.get() && SizeManager.isTiny(entity)) {
+            double scale = SizeManager.getCurrentScale(entity);
+            if (scale <= 0.15D && event.getDistance() < 6.0F) {
+                event.setDamageMultiplier(0.0F);
+            } else {
+                float mult = scale <= 0.15D ? 0.15F : (scale <= 0.30D ? 0.30F : 0.55F);
+                event.setDamageMultiplier(event.getDamageMultiplier() * mult);
+            }
+            return;
+        }
+
         if (!entity.level().isClientSide() && SizeManager.isGiant(entity) && event.getDistance() >= 1.5F) {
             triggerGiantLanding(entity, event.getDistance());
+        }
+    }
+
+    /**
+     * Bonus loot drops from wild giant mobs when enableWildScaledMobs is enabled.
+     */
+    @SubscribeEvent
+    public void onLivingDrops(LivingDropsEvent event) {
+        if (!Config.ENABLE_WILD_SCALED_MOBS.get()) {
+            return;
+        }
+        if (!(event.getEntity() instanceof Mob mob) || mob.level().isClientSide()) {
+            return;
+        }
+        if (SizeManager.getBaseScale(mob) < 1.999D) {
+            return;
+        }
+
+        for (var drop : event.getDrops()) {
+            ItemStack stack = drop.getItem();
+            if (stack.isStackable() && stack.getCount() < stack.getMaxStackSize() && mob.getRandom().nextBoolean()) {
+                stack.grow(1);
+            }
+        }
+    }
+
+    /**
+     * Giant 3x3 Mining: giants at 4.0x+ holding a proper tool mine a 3x3 plane of matching blocks
+     * (hold Shift to mine a single block precisely).
+     */
+    @SubscribeEvent
+    public void onBlockBreak(BlockEvent.BreakEvent event) {
+        if (performingGiantMining || !Config.ENABLE_GIANT_3X3_MINING.get()) {
+            return;
+        }
+        if (!(event.getPlayer() instanceof ServerPlayer player)) {
+            return;
+        }
+        if (player.isShiftKeyDown() || SizeManager.getCurrentScale(player) < 3.999D) {
+            return;
+        }
+
+        ItemStack tool = player.getMainHandItem();
+        BlockState originState = event.getState();
+        if (tool.isEmpty() || !tool.isCorrectToolForDrops(originState)) {
+            return;
+        }
+
+        Level level = player.level();
+        BlockPos origin = event.getPos();
+        Vec3 look = player.getLookAngle();
+        boolean horizPlane = Math.abs(look.y) >= 0.65D;
+        boolean zyPlane = !horizPlane && Math.abs(look.x) >= Math.abs(look.z);
+
+        performingGiantMining = true;
+        try {
+            for (int a = -1; a <= 1; a++) {
+                for (int b = -1; b <= 1; b++) {
+                    if (a == 0 && b == 0) {
+                        continue;
+                    }
+                    if (player.getMainHandItem().isEmpty()) {
+                        return;
+                    }
+                    BlockPos target = horizPlane
+                            ? origin.offset(a, 0, b)
+                            : (zyPlane ? origin.offset(0, a, b) : origin.offset(a, b, 0));
+                    BlockState state = level.getBlockState(target);
+                    if (state.isAir() || state.hasBlockEntity()) {
+                        continue;
+                    }
+                    if (state.getDestroySpeed(level, target) < 0.0F) {
+                        continue;
+                    }
+                    if (!player.getMainHandItem().isCorrectToolForDrops(state)) {
+                        continue;
+                    }
+                    if (player.gameMode.destroyBlock(target) && !player.isCreative()) {
+                        player.causeFoodExhaustion(0.005F);
+                    }
+                }
+            }
+        } finally {
+            performingGiantMining = false;
         }
     }
 
