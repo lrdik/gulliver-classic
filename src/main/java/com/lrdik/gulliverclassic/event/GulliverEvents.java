@@ -274,7 +274,7 @@ public final class GulliverEvents {
         if (event.getEntity().level().isClientSide()) {
             return;
         }
-        if (!event.isWasDeath()) {
+        if (!event.isWasDeath() || !Config.RESET_SIZE_ON_DEATH.get()) {
             double oldBase = SizeManager.getBaseScale(event.getOriginal());
             SizeManager.setBaseScale(event.getEntity(), oldBase);
         } else {

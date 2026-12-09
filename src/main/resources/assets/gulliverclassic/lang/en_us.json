@@ -61,6 +61,7 @@
   "gulliverclassic.configuration.minScale": "Minimum Scale",
   "gulliverclassic.configuration.maxScale": "Maximum Scale",
   "gulliverclassic.configuration.smoothSizeTransitions": "Smooth Size Transitions",
+  "gulliverclassic.configuration.resetSizeOnDeath": "Reset Permanent Size on Death",
   "gulliverclassic.configuration.enablePaperGliding": "Paper Gliding & Updrafts",
   "gulliverclassic.configuration.enableSlimeClimbing": "Slimeball Wall Climbing",
   "gulliverclassic.configuration.enableFishingGrapple": "Fishing Rod Grapple",

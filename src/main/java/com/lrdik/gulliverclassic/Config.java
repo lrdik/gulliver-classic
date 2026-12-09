@@ -17,6 +17,10 @@ public final class Config {
             .comment("Smoothly animate growth and shrinking instead of snapping instantly.")
             .define("smoothSizeTransitions", true);
 
+    public static final ModConfigSpec.BooleanValue RESET_SIZE_ON_DEATH = BUILDER
+            .comment("If true, dying resets your permanent base size back to 1.0x. If false (default), Eternal Elixirs persist after death until cured with an Equilibrium Antidote.")
+            .define("resetSizeOnDeath", false);
+
     public static final ModConfigSpec.BooleanValue ENABLE_PAPER_GLIDING = BUILDER
             .comment("Allow tiny players (scale <= 0.5) to glide by holding paper and catch thermal updrafts over fire/campfires/lava.")
             .define("enablePaperGliding", true);

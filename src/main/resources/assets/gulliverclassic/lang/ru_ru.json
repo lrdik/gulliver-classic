@@ -61,6 +61,7 @@
   "gulliverclassic.configuration.minScale": "Минимальный размер",
   "gulliverclassic.configuration.maxScale": "Максимальный размер",
   "gulliverclassic.configuration.smoothSizeTransitions": "Плавный рост и сжатие",
+  "gulliverclassic.configuration.resetSizeOnDeath": "Сбрасывать постоянный размер при смерти",
   "gulliverclassic.configuration.enablePaperGliding": "Полёт на бумаге и потоки воздуха",
   "gulliverclassic.configuration.enableSlimeClimbing": "Скалолазание со слизью",
   "gulliverclassic.configuration.enableFishingGrapple": "Удочка как крюк-кошка",
