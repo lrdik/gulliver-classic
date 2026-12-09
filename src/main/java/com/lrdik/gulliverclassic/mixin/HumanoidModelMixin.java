@@ -64,7 +64,7 @@ public abstract class HumanoidModelMixin<T extends LivingEntity> {
             this.leftArm.zRot = 0.14F + sway;
             this.rightArm.yRot = 0.0F;
             this.leftArm.yRot = 0.0F;
-        } else if (GulliverPlayerLayer.isClimbingWithSlime(player)) {
+        } else if (GulliverPlayerLayer.isClimbingWall(player)) {
             // Frame-interpolated (144Hz smooth!) vertical + lateral wall-climbing animation
             double px = Mth.lerp(pt, player.xo, player.getX());
             double py = Mth.lerp(pt, player.yo, player.getY());
@@ -111,7 +111,7 @@ public abstract class HumanoidModelMixin<T extends LivingEntity> {
             this.rightLeg.zRot = 0.08F;
             this.leftLeg.zRot = -0.08F;
 
-            if (!GulliverPlayerLayer.isHoldingPaperOverhead(player) && !GulliverPlayerLayer.isClimbingWithSlime(player)) {
+            if (!GulliverPlayerLayer.isHoldingPaperOverhead(player) && !GulliverPlayerLayer.isClimbingWall(player)) {
                 if (player.isShiftKeyDown()) {
                     // Pushing down to submerge the lily pad
                     this.rightArm.xRot = -0.55F;

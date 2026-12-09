@@ -1346,7 +1346,7 @@ public final class GulliverEvents {
         }
     }
 
-    private static boolean isTouchingHoneyBlock(Player player) {
+    public static boolean isTouchingHoneyBlock(Player player) {
         Level level = player.level();
         AABB box = player.getBoundingBox().inflate(0.08D, 0.0D, 0.08D);
         BlockPos minPos = BlockPos.containing(box.minX, box.minY + 0.01D, box.minZ);

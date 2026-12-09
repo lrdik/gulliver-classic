@@ -127,6 +127,22 @@ public class GulliverPlayerLayer extends RenderLayer<AbstractClientPlayer, Playe
         return player.isShiftKeyDown() && !player.onGround() && GulliverEvents.findClimbedWallNormal(player) != null;
     }
 
+    public static boolean isClimbingHoney(Player player) {
+        if (!Config.ENABLE_HONEY_AND_COBWEBS.get()
+                || !SizeManager.isTiny(player)
+                || isHolding(player, Items.SLIME_BALL)) {
+            return false;
+        }
+        if (!GulliverEvents.isTouchingHoneyBlock(player)) {
+            return false;
+        }
+        return player.horizontalCollision || (player.isShiftKeyDown() && !player.onGround());
+    }
+
+    public static boolean isClimbingWall(Player player) {
+        return isClimbingWithSlime(player) || isClimbingHoney(player);
+    }
+
     public static boolean isOnLilyPadRaft(Player player) {
         if (!Config.ENABLE_LILY_PAD_RAFT.get() || !SizeManager.isTiny(player) || !isHolding(player, Items.LILY_PAD)) {
             return false;

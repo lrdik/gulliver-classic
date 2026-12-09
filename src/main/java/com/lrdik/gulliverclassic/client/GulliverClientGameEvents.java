@@ -182,7 +182,9 @@ public final class GulliverClientGameEvents {
             return;
         }
 
-        if (GulliverPlayerLayer.isClimbingWithSlime(player)) {
+        boolean climbingSlime = GulliverPlayerLayer.isClimbingWithSlime(player);
+        boolean climbingHoney = !climbingSlime && GulliverPlayerLayer.isClimbingHoney(player);
+        if (climbingSlime || climbingHoney) {
             event.setCanceled(true);
             if (event.getHand() == InteractionHand.MAIN_HAND && !player.isInvisible()) {
                 renderFirstPersonSlimeClimb(
@@ -191,7 +193,8 @@ public final class GulliverClientGameEvents {
                         event.getPackedLight(),
                         player,
                         event.getPartialTick(),
-                        event.getInterpolatedPitch()
+                        event.getInterpolatedPitch(),
+                        climbingSlime
                 );
             }
             return;
@@ -281,7 +284,8 @@ public final class GulliverClientGameEvents {
             int packedLight,
             AbstractClientPlayer player,
             float partialTick,
-            float pitch
+            float pitch,
+            boolean withSlimeball
     ) {
         double px = Mth.lerp(partialTick, player.xo, player.getX());
         double py = Mth.lerp(partialTick, player.yo, player.getY());
@@ -329,11 +333,11 @@ public final class GulliverClientGameEvents {
 
         renderClimbingHandWithSlime(
                 poseStack, buffer, packedLight, player, true,
-                0.22F + latR[0], -0.34F + vertR[0], -0.48F + pullR
+                0.22F + latR[0], -0.34F + vertR[0], -0.48F + pullR, withSlimeball
         );
         renderClimbingHandWithSlime(
                 poseStack, buffer, packedLight, player, false,
-                -0.22F + latL[0], -0.34F + vertL[0], -0.48F + pullL
+                -0.22F + latL[0], -0.34F + vertL[0], -0.48F + pullL, withSlimeball
         );
 
         poseStack.popPose();
@@ -366,7 +370,8 @@ public final class GulliverClientGameEvents {
             boolean rightHand,
             float x,
             float y,
-            float z
+            float z,
+            boolean withSlimeball
     ) {
         float side = rightHand ? 1.0F : -1.0F;
         poseStack.pushPose();
@@ -380,22 +385,24 @@ public final class GulliverClientGameEvents {
         renderCleanArm(poseStack, buffer, packedLight, player, rightHand);
         poseStack.popPose();
 
-        poseStack.pushPose();
-        poseStack.translate(-side * 0.03F, 0.58F, -0.09F);
-        poseStack.scale(0.38F, 0.38F, 0.38F);
-        Minecraft.getInstance().getItemRenderer().renderStatic(
-                player,
-                GulliverPlayerLayer.SLIME_BALL_STACK,
-                ItemDisplayContext.FIXED,
-                false,
-                poseStack,
-                buffer,
-                player.level(),
-                packedLight,
-                OverlayTexture.NO_OVERLAY,
-                player.getId()
-        );
-        poseStack.popPose();
+        if (withSlimeball) {
+            poseStack.pushPose();
+            poseStack.translate(-side * 0.03F, 0.58F, -0.09F);
+            poseStack.scale(0.38F, 0.38F, 0.38F);
+            Minecraft.getInstance().getItemRenderer().renderStatic(
+                    player,
+                    GulliverPlayerLayer.SLIME_BALL_STACK,
+                    ItemDisplayContext.FIXED,
+                    false,
+                    poseStack,
+                    buffer,
+                    player.level(),
+                    packedLight,
+                    OverlayTexture.NO_OVERLAY,
+                    player.getId()
+            );
+            poseStack.popPose();
+        }
 
         poseStack.popPose();
     }
