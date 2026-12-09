@@ -229,18 +229,55 @@ public final class GulliverSounds {
             }
         }
 
-        // Expanding ring of block dust & smoke around the shockwave perimeter
-        int ringPoints = 24 + (int) (scale * 4);
+        // Thick, organic billowing smoke & scattered ground debris across the shockwave zone (not a rigid ring)
+        var rand = serverLevel.random;
         BlockParticleOption blockDust = !state.isAir() ? new BlockParticleOption(ParticleTypes.BLOCK, state) : null;
-        for (int i = 0; i < ringPoints; i++) {
-            double angle = (Math.PI * 2.0D * i) / ringPoints;
-            double rx = giant.getX() + Math.cos(angle) * (radius * 0.65D);
-            double rz = giant.getZ() + Math.sin(angle) * (radius * 0.65D);
-            if (blockDust != null) {
-                serverLevel.sendParticles(blockDust, rx, giant.getY() + 0.15D, rz, 3, 0.25D, 0.15D, 0.25D, 0.16D);
+
+        int smokePuffs = 42 + (int) (scale * 10);
+        for (int i = 0; i < smokePuffs; i++) {
+            double angle = rand.nextDouble() * Math.PI * 2.0D;
+            double dist = radius * (0.12D + Math.pow(rand.nextDouble(), 0.70D) * 0.95D);
+            double px = giant.getX() + Math.cos(angle) * dist;
+            double py = giant.getY() + 0.06D + rand.nextDouble() * 0.48D;
+            double pz = giant.getZ() + Math.sin(angle) * dist;
+
+            double spreadXZ = 0.18D + rand.nextDouble() * 0.32D;
+            double spreadY = 0.08D + rand.nextDouble() * 0.22D;
+
+            if (rand.nextFloat() < 0.68F) {
+                serverLevel.sendParticles(
+                        ParticleTypes.CAMPFIRE_COSY_SMOKE,
+                        px, py, pz,
+                        1 + (rand.nextFloat() < 0.35F ? 1 : 0),
+                        spreadXZ, spreadY, spreadXZ,
+                        0.015D + rand.nextDouble() * 0.035D
+                );
+            } else {
+                serverLevel.sendParticles(
+                        ParticleTypes.POOF,
+                        px, py, pz,
+                        1 + rand.nextInt(2),
+                        spreadXZ * 0.9D, spreadY, spreadXZ * 0.9D,
+                        0.04D + rand.nextDouble() * 0.07D
+                );
             }
-            if (i % 2 == 0) {
-                serverLevel.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, rx, giant.getY() + 0.12D, rz, 1, 0.1D, 0.05D, 0.1D, 0.03D);
+        }
+
+        if (blockDust != null) {
+            int debrisClumps = 28 + (int) (scale * 6);
+            for (int i = 0; i < debrisClumps; i++) {
+                double angle = rand.nextDouble() * Math.PI * 2.0D;
+                double dist = radius * (0.15D + rand.nextDouble() * 0.85D);
+                double px = giant.getX() + Math.cos(angle) * dist;
+                double py = giant.getY() + 0.10D + rand.nextDouble() * 0.30D;
+                double pz = giant.getZ() + Math.sin(angle) * dist;
+                serverLevel.sendParticles(
+                        blockDust,
+                        px, py, pz,
+                        2 + rand.nextInt(3),
+                        0.28D, 0.22D, 0.28D,
+                        0.12D + rand.nextDouble() * 0.14D
+                );
             }
         }
     }
