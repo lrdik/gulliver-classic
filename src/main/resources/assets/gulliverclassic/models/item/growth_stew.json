@@ -1,7 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "minecraft:item/bowl",
-    "layer1": "gulliverclassic:item/growth_stew_overlay"
+    "layer0": "gulliverclassic:item/growth_stew"
   }
 }
