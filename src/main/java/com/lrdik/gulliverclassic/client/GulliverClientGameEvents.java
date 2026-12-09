@@ -32,6 +32,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 @EventBusSubscriber(modid = GulliverClassic.MODID, bus = EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)
 public final class GulliverClientGameEvents {
@@ -52,6 +53,20 @@ public final class GulliverClientGameEvents {
             shakeIntensity = Mth.clamp(intensity, 0.0F, 2.8F);
             shakeTicks = Math.max(1, durationTicks);
             shakeMaxTicks = shakeTicks;
+        }
+    }
+
+    @SubscribeEvent
+    public static void onClientPlayerTick(PlayerTickEvent.Post event) {
+        Player player = event.getEntity();
+        if (!player.level().isClientSide() || !GulliverPlayerLayer.isClimbingWall(player)) {
+            return;
+        }
+        Vec3 wallNormal = GulliverEvents.findClimbedWallNormal(player);
+        if (wallNormal != null) {
+            float wallYaw = (float) (Math.atan2(-wallNormal.x, wallNormal.z) * Mth.RAD_TO_DEG);
+            // Lock torso/legs/arms facing straight into the wall so ONLY the head turns when looking around!
+            player.yBodyRot = Mth.approachDegrees(player.yBodyRotO, wallYaw, 55.0F);
         }
     }
 
