@@ -93,6 +93,22 @@ public final class Config {
             .comment("Add Gulliver Classic brews, potions, and elixirs to dungeon, mineshaft, temple, and witch chest loot tables.")
             .define("enableChestLoot", true);
 
+    public static final ModConfigSpec.BooleanValue ENABLE_WEATHER_WIND = BUILDER
+            .comment("Rain, snow, and thunderstorms create wind gusts that push tiny players (especially while gliding on Paper).")
+            .define("enableWeatherWind", true);
+
+    public static final ModConfigSpec.BooleanValue ENABLE_HONEY_AND_COBWEBS = BUILDER
+            .comment("Tiny players can climb honey blocks without slimeballs and stick harder in cobwebs; giants tear straight through cobwebs.")
+            .define("enableHoneyAndCobwebs", true);
+
+    public static final ModConfigSpec.BooleanValue ENABLE_WANDERING_TRADER_DEALS = BUILDER
+            .comment("Allow Wandering Traders to sell Gulliver brews, extreme Tier III potions, and permanent size elixirs.")
+            .define("enableWanderingTraderDeals", true);
+
+    public static final ModConfigSpec.BooleanValue ENABLE_GIANT_CLEAVE = BUILDER
+            .comment("Giant players (scale >= 2.0) perform wide sweeping cleave attacks that hit nearby enemies in front of them.")
+            .define("enableGiantCleave", true);
+
     public static final ModConfigSpec SPEC = BUILDER.build();
 
     private Config() {

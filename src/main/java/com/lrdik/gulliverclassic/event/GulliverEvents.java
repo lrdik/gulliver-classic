@@ -10,8 +10,10 @@ import com.lrdik.gulliverclassic.size.SizeManager;
 import com.lrdik.gulliverclassic.sound.GulliverSounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -25,6 +27,8 @@ import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.TamableAnimal;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.Cat;
 import net.minecraft.world.entity.animal.Chicken;
 import net.minecraft.world.entity.animal.Fox;
@@ -35,7 +39,11 @@ import net.minecraft.world.entity.projectile.FishingHook;
 import net.minecraft.world.food.FoodData;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.trading.ItemCost;
+import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BedBlock;
@@ -61,6 +69,7 @@ import net.neoforged.neoforge.event.entity.living.LivingEvent;
 import net.neoforged.neoforge.event.entity.living.LivingFallEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingKnockBackEvent;
+import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import net.neoforged.neoforge.event.entity.player.CanContinueSleepingEvent;
 import net.neoforged.neoforge.event.entity.player.CanPlayerSleepEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
@@ -69,11 +78,13 @@ import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.level.ExplosionKnockbackEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.event.village.WandererTradesEvent;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
 public final class GulliverEvents {
+    private static boolean performingGiantCleave = false;
 
     @SubscribeEvent
     public void onRegisterCommands(RegisterCommandsEvent event) {
@@ -134,6 +145,109 @@ public final class GulliverEvents {
                 .build();
 
         event.getTable().addPool(pool);
+    }
+
+    /**
+     * Adds balanced Gulliver brews, Tier III extreme potions, and eternal elixirs to Wandering Trader offers.
+     */
+    @SubscribeEvent
+    public void onWandererTrades(WandererTradesEvent event) {
+        if (!Config.ENABLE_WANDERING_TRADER_DEALS.get()) {
+            return;
+        }
+
+        // Generic trades: Day-1 brews & equilibrium antidote
+        event.getGenericTrades().add((trader, rand) -> new MerchantOffer(
+                new ItemCost(Items.EMERALD, 4), new ItemStack(ModItems.SHRINK_STEW.get()), 4, 2, 0.05F));
+        event.getGenericTrades().add((trader, rand) -> new MerchantOffer(
+                new ItemCost(Items.EMERALD, 4), new ItemStack(ModItems.GROWTH_STEW.get()), 4, 2, 0.05F));
+        event.getGenericTrades().add((trader, rand) -> new MerchantOffer(
+                new ItemCost(Items.EMERALD, 6), new ItemStack(ModItems.EQUILIBRIUM_ELIXIR.get()), 3, 3, 0.05F));
+
+        // Rare trades: Eternal Elixirs & Tier III Extreme Potions (0.125x / 8x)
+        event.getRareTrades().add((trader, rand) -> new MerchantOffer(
+                new ItemCost(Items.EMERALD, 14), new ItemStack(ModItems.TINY_ELIXIR.get()), 2, 8, 0.05F));
+        event.getRareTrades().add((trader, rand) -> new MerchantOffer(
+                new ItemCost(Items.EMERALD, 14), new ItemStack(ModItems.GIANT_ELIXIR.get()), 2, 8, 0.05F));
+        event.getRareTrades().add((trader, rand) -> new MerchantOffer(
+                new ItemCost(Items.EMERALD, 18), PotionContents.createItemStack(Items.POTION, ModPotions.EXTREME_MINIFYING), 2, 10, 0.05F));
+        event.getRareTrades().add((trader, rand) -> new MerchantOffer(
+                new ItemCost(Items.EMERALD, 18), PotionContents.createItemStack(Items.POTION, ModPotions.EXTREME_EMBIGGENING), 2, 10, 0.05F));
+    }
+
+    /**
+     * Giant Sweeping Cleave: fully-charged melee attacks from giant players (>= 2.0x) cleave nearby
+     * enemies around the target with wide knockback and a bass sweep effect.
+     */
+    @SubscribeEvent
+    public void onAttackEntity(AttackEntityEvent event) {
+        if (performingGiantCleave || !Config.ENABLE_GIANT_CLEAVE.get()) {
+            return;
+        }
+
+        Player player = event.getEntity();
+        if (player.level().isClientSide() || !SizeManager.isGiant(player)) {
+            return;
+        }
+        if (!(event.getTarget() instanceof LivingEntity primaryTarget)) {
+            return;
+        }
+        if (player.getAttackStrengthScale(0.5F) < 0.7F) {
+            return;
+        }
+
+        double scale = SizeManager.getCurrentScale(player);
+        double cleaveRadius = 1.4D + scale * 0.50D;
+        double baseDamage = player.getAttributeValue(Attributes.ATTACK_DAMAGE);
+        float cleaveDamage = (float) Math.max(1.5D, baseDamage * 0.55D);
+
+        AABB area = primaryTarget.getBoundingBox().inflate(cleaveRadius, 1.0D + scale * 0.2D, cleaveRadius);
+        List<LivingEntity> victims = player.level().getEntitiesOfClass(
+                LivingEntity.class,
+                area,
+                other -> other != player
+                        && other != primaryTarget
+                        && other.isAlive()
+                        && !player.isAlliedTo(other)
+                        && !(other instanceof TamableAnimal pet && pet.isTame() && pet.isOwnedBy(player))
+        );
+
+        if (victims.isEmpty()) {
+            return;
+        }
+
+        performingGiantCleave = true;
+        try {
+            Vec3 origin = player.position();
+            for (LivingEntity victim : victims) {
+                victim.hurt(player.damageSources().playerAttack(player), cleaveDamage);
+                Vec3 push = victim.position().subtract(origin);
+                Vec3 horiz = new Vec3(push.x, 0.0D, push.z);
+                if (horiz.lengthSqr() > 0.001D) {
+                    Vec3 dir = horiz.normalize();
+                    double kb = 0.40D + scale * 0.07D;
+                    victim.setDeltaMovement(
+                            victim.getDeltaMovement().x + dir.x * kb,
+                            Math.max(victim.getDeltaMovement().y, 0.24D),
+                            victim.getDeltaMovement().z + dir.z * kb
+                    );
+                    victim.hurtMarked = true;
+                }
+            }
+
+            if (player.level() instanceof ServerLevel serverLevel) {
+                Vec3 look = player.getLookAngle();
+                double sx = player.getX() + look.x * (1.2D * scale * 0.5D);
+                double sy = player.getY() + player.getBbHeight() * 0.55D;
+                double sz = player.getZ() + look.z * (1.2D * scale * 0.5D);
+                serverLevel.sendParticles(ParticleTypes.SWEEP_ATTACK, sx, sy, sz, 1, 0.0D, 0.0D, 0.0D, 0.0D);
+                serverLevel.playSound(null, player.getX(), player.getY(), player.getZ(),
+                        SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.9F,
+                        Mth.clamp((float) (0.72D - scale * 0.03D), 0.45F, 0.68F));
+            }
+        } finally {
+            performingGiantCleave = false;
+        }
     }
 
     @SubscribeEvent
@@ -313,7 +427,11 @@ public final class GulliverEvents {
         if (!player.getAbilities().flying && SizeManager.isTiny(player)) {
             handlePaperGliding(player);
             handleSlimeClimbing(player);
+            handleHoneyAndCobwebs(player);
             handleLilyPadRaft(player);
+            if (Config.ENABLE_WEATHER_WIND.get()) {
+                handleWeatherWind(player);
+            }
             if (Config.ENABLE_SIZE_PHYSICS.get()) {
                 handleTinyWaterCurrent(player);
             }
@@ -583,7 +701,15 @@ public final class GulliverEvents {
             mob.setTarget(null);
         }
 
-        if (!SizeManager.isGiant(living) || !living.onGround()) {
+        if (!SizeManager.isGiant(living)) {
+            return;
+        }
+
+        if (Config.ENABLE_HONEY_AND_COBWEBS.get() && living.tickCount % 3 == 0) {
+            handleGiantCobwebBreak(living);
+        }
+
+        if (!living.onGround()) {
             return;
         }
 
@@ -1040,6 +1166,131 @@ public final class GulliverEvents {
                     motion.z + flow.z * pushStrength
             );
         }
+    }
+
+    /**
+     * Tiny honey climbing (without needing a slimeball) & extra sticky cobwebs.
+     */
+    private static void handleHoneyAndCobwebs(Player player) {
+        if (!Config.ENABLE_HONEY_AND_COBWEBS.get()) {
+            return;
+        }
+
+        Level level = player.level();
+
+        // Extra sticky cobwebs for tiny players
+        if (level.getBlockState(player.blockPosition()).is(Blocks.COBWEB)) {
+            Vec3 motion = player.getDeltaMovement();
+            player.setDeltaMovement(motion.x * 0.55D, Math.min(motion.y, 0.02D), motion.z * 0.55D);
+        }
+
+        // Skip honey climbing if already climbing with slimeball
+        if (isHolding(player, Items.SLIME_BALL)) {
+            return;
+        }
+
+        Vec3 honeyNormal = findAdjacentBlockNormal(player, Blocks.HONEY_BLOCK);
+        if (honeyNormal == null) {
+            return;
+        }
+
+        Vec3 motion = player.getDeltaMovement();
+        if (player.isShiftKeyDown()) {
+            player.setDeltaMovement(
+                    motion.x * 0.65D + honeyNormal.x * 0.004D,
+                    0.0D,
+                    motion.z * 0.65D + honeyNormal.z * 0.004D
+            );
+            player.resetFallDistance();
+        } else if (player.horizontalCollision) {
+            player.setDeltaMovement(motion.x * 0.65D, 0.032D, motion.z * 0.65D);
+            player.resetFallDistance();
+        }
+    }
+
+    @Nullable
+    private static Vec3 findAdjacentBlockNormal(Player player, Block targetBlock) {
+        Level level = player.level();
+        AABB box = player.getBoundingBox();
+        double probe = Math.max(0.04D, 0.10D * player.getScale());
+        double sumX = 0.0D;
+        double sumZ = 0.0D;
+
+        for (Direction dir : Direction.Plane.HORIZONTAL) {
+            AABB shifted = box.move(dir.getStepX() * probe, 0.0D, dir.getStepZ() * probe);
+            BlockPos minPos = BlockPos.containing(shifted.minX, shifted.minY + 0.02D, shifted.minZ);
+            BlockPos maxPos = BlockPos.containing(shifted.maxX, shifted.maxY - 0.02D, shifted.maxZ);
+            boolean hit = false;
+            for (BlockPos pos : BlockPos.betweenClosed(minPos, maxPos)) {
+                if (level.getBlockState(pos).is(targetBlock)) {
+                    hit = true;
+                    break;
+                }
+            }
+            if (hit) {
+                sumX += dir.getStepX();
+                sumZ += dir.getStepZ();
+            }
+        }
+
+        if (sumX == 0.0D && sumZ == 0.0D) {
+            return null;
+        }
+        return new Vec3(sumX, 0.0D, sumZ).normalize();
+    }
+
+    /**
+     * Giants tear straight through cobwebs inside their bounding box without getting stuck.
+     */
+    private static void handleGiantCobwebBreak(LivingEntity giant) {
+        Level level = giant.level();
+        if (!(giant instanceof Player) && !level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)) {
+            return;
+        }
+
+        AABB box = giant.getBoundingBox().inflate(0.05D);
+        BlockPos minPos = BlockPos.containing(box.minX, box.minY, box.minZ);
+        BlockPos maxPos = BlockPos.containing(box.maxX, box.maxY, box.maxZ);
+
+        for (BlockPos pos : BlockPos.betweenClosed(minPos, maxPos)) {
+            if (level.getBlockState(pos).is(Blocks.COBWEB)) {
+                level.destroyBlock(pos, true, giant);
+            }
+        }
+    }
+
+    /**
+     * Rain, snow, and thunderstorms create drifting wind gusts under open sky that carry tiny players
+     * (especially strongly while gliding on a Paper parachute!). Holding Shift on ground braces against wind.
+     */
+    private static void handleWeatherWind(Player player) {
+        Level level = player.level();
+        if (!level.isRaining() || player.isInWater()) {
+            return;
+        }
+        if (!level.canSeeSky(player.blockPosition())) {
+            return;
+        }
+        if (player.onGround() && player.isShiftKeyDown()) {
+            return;
+        }
+
+        double scale = SizeManager.getCurrentScale(player);
+        // Smoothly rotating world wind direction + organic gusts
+        double windAngle = (level.getGameTime() / 2400.0D) * (Math.PI * 2.0D);
+        double gust = 0.55D + 0.45D * Math.sin(level.getGameTime() * 0.045D);
+        double stormMult = level.isThundering() ? 1.65D : 1.0D;
+        double tinyMult = Mth.clamp(0.5D / Math.max(0.125D, scale), 1.0D, 2.2D);
+
+        boolean glidingPaper = !player.onGround() && Config.ENABLE_PAPER_GLIDING.get() && isHolding(player, Items.PAPER);
+        double modeMult = glidingPaper ? 3.2D : (player.onGround() ? 0.45D : 1.1D);
+
+        double push = 0.0045D * gust * stormMult * tinyMult * modeMult;
+        double wx = Math.cos(windAngle) * push;
+        double wz = Math.sin(windAngle) * push;
+
+        Vec3 motion = player.getDeltaMovement();
+        player.setDeltaMovement(motion.x + wx, motion.y, motion.z + wz);
     }
 
     private static boolean isHolding(Player player, Item item) {

@@ -77,5 +77,9 @@
   "gulliverclassic.configuration.enableSizePhysics": "Колючки, отбрасывание и течения",
   "gulliverclassic.configuration.enableSizeMiningSpeed": "Скорость копания от размера",
   "gulliverclassic.configuration.enableAntiSuffocation": "Защита от удушья при росте",
-  "gulliverclassic.configuration.enableChestLoot": "Лут в сундуках данжей и у ведьм"
+  "gulliverclassic.configuration.enableChestLoot": "Лут в сундуках данжей и у ведьм",
+  "gulliverclassic.configuration.enableWeatherWind": "Порывы ветра в дождь, снег и грозу",
+  "gulliverclassic.configuration.enableHoneyAndCobwebs": "Лазание по мёду и физика паутины",
+  "gulliverclassic.configuration.enableWanderingTraderDeals": "Товары у Бродячего торговца",
+  "gulliverclassic.configuration.enableGiantCleave": "Размашистый удар гиганта"
 }
