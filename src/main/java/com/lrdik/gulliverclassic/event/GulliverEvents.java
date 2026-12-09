@@ -27,6 +27,7 @@ import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.Cat;
@@ -1231,42 +1232,47 @@ public final class GulliverEvents {
     }
 
     private static void handleSlimeClimbing(Player player) {
-        if (!Config.ENABLE_SLIME_CLIMBING.get() || !isHolding(player, Items.SLIME_BALL)) {
+        if (player.level().isClientSide() || !Config.ENABLE_SLIME_CLIMBING.get() || !isHolding(player, Items.SLIME_BALL)) {
             return;
+        }
+        if (findClimbedWallNormal(player) == null) {
+            return;
+        }
+        if (!player.onGround()) {
+            player.resetFallDistance();
+        }
+        if (player instanceof ServerPlayer serverPlayer && !player.onGround() && player.getY() > player.yo + 0.01D) {
+            GulliverAdvancements.grant(serverPlayer, "slime_climber", "climbed");
+        }
+    }
+
+    /**
+     * Called directly from LivingEntityMixin.travel() BEFORE vanilla's camera-rotated moveRelative() and gravity.
+     * Performs 100% pure W/A/D/S/Shift movement strictly along the wall plane, completely independent of camera yaw/pitch.
+     *
+     * @return true if custom wall-climbing movement was performed (cancelling vanilla travel), false to fall back to vanilla.
+     */
+    public static boolean tryPerformWallClimbTravel(Player player, Vec3 travelVector, boolean jumping) {
+        if (!player.level().isClientSide()) {
+            return false;
+        }
+        if (player.isSpectator()
+                || player.getAbilities().flying
+                || player.isInWater()
+                || player.isInLava()
+                || !SizeManager.isTiny(player)) {
+            return false;
+        }
+
+        boolean slime = Config.ENABLE_SLIME_CLIMBING.get() && isHolding(player, Items.SLIME_BALL);
+        boolean honey = !slime && Config.ENABLE_HONEY_AND_COBWEBS.get() && isTouchingHoneyBlock(player);
+        if (!slime && !honey) {
+            return false;
         }
 
         Vec3 wallNormal = findClimbedWallNormal(player);
         if (wallNormal == null) {
-            return;
-        }
-
-        applyWallClimbPhysics(player, wallNormal, 0.038D, 0.036D, false);
-    }
-
-    /**
-     * Unified, input-driven wall climbing physics (used by both Slimeball climbing and Honey Block climbing).
-     * Uses actual player WASD input projected onto the wall normal/tangent instead of horizontalCollision,
-     * eliminating idle jitter and ensuring completely symmetric left/right wall crawling and ladder-like descent.
-     */
-    private static void applyWallClimbPhysics(
-            Player player,
-            Vec3 wallNormal,
-            double climbUpSpeed,
-            double climbDownSpeed,
-            boolean honeySound
-    ) {
-        if (!player.level().isClientSide()) {
-            if (!player.onGround()) {
-                player.resetFallDistance();
-            }
-            if (player instanceof ServerPlayer serverPlayer && !player.onGround() && player.getY() > player.yo + 0.01D) {
-                GulliverAdvancements.grant(
-                        serverPlayer,
-                        honeySound ? "honey_hands" : "slime_climber",
-                        honeySound ? "climbed_honey" : "climbed"
-                );
-            }
-            return;
+            return false;
         }
 
         double nx = wallNormal.x;
@@ -1275,58 +1281,63 @@ public final class GulliverEvents {
         double leftX = nz;
         double leftZ = -nx;
 
-        float forward = player.zza; // +1 = W, -1 = S
-        float strafe = player.xxa;  // +1 = A (left), -1 = D (right)
-        Vec3 motion = player.getDeltaMovement();
+        double strafe = travelVector.x;  // +1 = A (left), -1 = D (right)
+        double forward = travelVector.z; // +1 = W (up),   -1 = S (detach)
+
+        double climbUpSpeed = honey ? 0.044D : 0.038D;
+        double climbDownSpeed = honey ? 0.040D : 0.036D;
+        double lateralSpeed = 0.044D;
 
         if (player.onGround()) {
-            // Start climbing off the ground only when pressing W into the wall
-            if (forward > 0.05F && player.horizontalCollision) {
-                player.setDeltaMovement(
-                        leftX * (strafe * 0.044D) + nx * 0.006D,
-                        climbUpSpeed,
-                        leftZ * (strafe * 0.044D) + nz * 0.006D
-                );
+            // Grab onto the wall off the ground only when pressing W into the wall
+            if (forward > 0.05D && player.horizontalCollision) {
+                double vx = leftX * (strafe * lateralSpeed) + nx * 0.008D;
+                double vz = leftZ * (strafe * lateralSpeed) + nz * 0.008D;
+                player.setDeltaMovement(vx, climbUpSpeed, vz);
+                player.move(MoverType.SELF, player.getDeltaMovement());
                 player.resetFallDistance();
-                playWallClimbSound(player, honeySound, false);
+                playWallClimbSound(player, honey, false);
+                return true;
             }
-            return;
+            return false;
         }
 
-        // Pressing Space (jump) detaches cleanly
-        if (motion.y > 0.12D) {
-            return;
+        // Pressing Space -> crisp wall-jump away from the wall
+        if (jumping) {
+            player.setDeltaMovement(-nx * 0.14D, 0.28D, -nz * 0.14D);
+            return false;
         }
 
-        // Pressing S detaches cleanly away from the wall
-        if (forward < -0.05F) {
-            player.setDeltaMovement(motion.x - nx * 0.035D, motion.y, motion.z - nz * 0.035D);
-            return;
+        // Pressing S -> detach cleanly away from the wall
+        if (forward < -0.05D) {
+            Vec3 m = player.getDeltaMovement();
+            player.setDeltaMovement(-nx * 0.06D, Math.min(m.y, 0.0D), -nz * 0.06D);
+            return false;
         }
 
-        // Pure W / A / D / Shift wall controls — completely independent of camera look direction!
-        double lateralSpeed = 0.044D;
-        double vx = leftX * (strafe * lateralSpeed) + nx * 0.004D;
-        double vz = leftZ * (strafe * lateralSpeed) + nz * 0.004D;
+        double vx = leftX * (strafe * lateralSpeed) + nx * 0.006D;
+        double vz = leftZ * (strafe * lateralSpeed) + nz * 0.006D;
+        double vy;
 
         if (player.isShiftKeyDown()) {
-            // Cling firmly in place (y = 0) while A/D crawls strictly left/right along the wall
-            player.setDeltaMovement(vx, 0.0D, vz);
-            player.resetFallDistance();
-            if (Math.abs(strafe) > 0.05F) {
-                playWallClimbSound(player, honeySound, false);
-            }
-        } else if (forward > 0.05F) {
-            // Pressing W -> climb steadily UP (plus optional A/D sideways)
-            player.setDeltaMovement(vx, climbUpSpeed, vz);
-            player.resetFallDistance();
-            playWallClimbSound(player, honeySound, false);
+            // Cling firmly at exact Y height while A/D crawls strictly left/right along the wall
+            vy = 0.0D;
+        } else if (forward > 0.05D) {
+            // W -> climb straight UP (with optional A/D sideways)
+            vy = climbUpSpeed;
         } else {
-            // Neither W nor Shift -> smooth ladder-like descent (plus optional A/D sideways)
-            player.setDeltaMovement(vx, -climbDownSpeed, vz);
-            player.resetFallDistance();
-            playWallClimbSound(player, honeySound, true);
+            // Neither W nor Shift -> smooth ladder-like slow descent (with optional A/D sideways)
+            vy = -climbDownSpeed;
         }
+
+        player.setDeltaMovement(vx, vy, vz);
+        player.move(MoverType.SELF, player.getDeltaMovement());
+        player.resetFallDistance();
+
+        if (!player.isShiftKeyDown() || Math.abs(strafe) > 0.05D) {
+            playWallClimbSound(player, honey, !player.isShiftKeyDown() && forward <= 0.05D);
+        }
+        return true;
     }
 
     private static void playWallClimbSound(Player player, boolean honeySound, boolean descending) {
@@ -1522,13 +1533,15 @@ public final class GulliverEvents {
             return;
         }
 
-        if (!isTouchingHoneyBlock(player)) {
+        if (level.isClientSide() || !isTouchingHoneyBlock(player)) {
             return;
         }
 
-        Vec3 wallNormal = findClimbedWallNormal(player);
-        if (wallNormal != null) {
-            applyWallClimbPhysics(player, wallNormal, 0.044D, 0.040D, true);
+        if (!player.onGround()) {
+            player.resetFallDistance();
+        }
+        if (player instanceof ServerPlayer serverPlayer && !player.onGround() && player.getY() > player.yo + 0.01D) {
+            GulliverAdvancements.grant(serverPlayer, "honey_hands", "climbed_honey");
         }
     }
 
