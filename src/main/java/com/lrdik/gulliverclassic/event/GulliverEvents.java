@@ -1269,28 +1269,23 @@ public final class GulliverEvents {
             return;
         }
 
-        float yawRad = player.getYRot() * Mth.DEG_TO_RAD;
-        double sin = Math.sin(yawRad);
-        double cos = Math.cos(yawRad);
-        double wishX = player.xxa * cos - player.zza * sin;
-        double wishZ = player.zza * cos + player.xxa * sin;
-
         double nx = wallNormal.x;
         double nz = wallNormal.z;
-        double tx = -nz;
-        double tz = nx;
+        // Left direction when facing the wall (normal points into wall): (nz, 0, -nx)
+        double leftX = nz;
+        double leftZ = -nx;
 
-        double intoWall = wishX * nx + wishZ * nz;
-        double alongWall = wishX * tx + wishZ * tz;
-
+        float forward = player.zza; // +1 = W, -1 = S
+        float strafe = player.xxa;  // +1 = A (left), -1 = D (right)
         Vec3 motion = player.getDeltaMovement();
 
         if (player.onGround()) {
-            if (intoWall > 0.45D) {
+            // Start climbing off the ground only when pressing W into the wall
+            if (forward > 0.05F && player.horizontalCollision) {
                 player.setDeltaMovement(
-                        tx * (alongWall * 0.042D) + nx * 0.008D,
+                        leftX * (strafe * 0.044D) + nx * 0.006D,
                         climbUpSpeed,
-                        tz * (alongWall * 0.042D) + nz * 0.008D
+                        leftZ * (strafe * 0.044D) + nz * 0.006D
                 );
                 player.resetFallDistance();
                 playWallClimbSound(player, honeySound, false);
@@ -1298,29 +1293,36 @@ public final class GulliverEvents {
             return;
         }
 
-        // Allow jumping off or pressing away from the wall (S) to detach cleanly
-        if (motion.y > 0.12D || intoWall < -0.35D) {
+        // Pressing Space (jump) detaches cleanly
+        if (motion.y > 0.12D) {
             return;
         }
 
+        // Pressing S detaches cleanly away from the wall
+        if (forward < -0.05F) {
+            player.setDeltaMovement(motion.x - nx * 0.035D, motion.y, motion.z - nz * 0.035D);
+            return;
+        }
+
+        // Pure W / A / D / Shift wall controls — completely independent of camera look direction!
         double lateralSpeed = 0.044D;
-        double vx = tx * (alongWall * lateralSpeed) + nx * 0.004D;
-        double vz = tz * (alongWall * lateralSpeed) + nz * 0.004D;
+        double vx = leftX * (strafe * lateralSpeed) + nx * 0.004D;
+        double vz = leftZ * (strafe * lateralSpeed) + nz * 0.004D;
 
         if (player.isShiftKeyDown()) {
-            // Cling firmly in place (y = 0) while allowing pure sideways A/D crawling
+            // Cling firmly in place (y = 0) while A/D crawls strictly left/right along the wall
             player.setDeltaMovement(vx, 0.0D, vz);
             player.resetFallDistance();
-            if (Math.abs(alongWall) > 0.1D) {
+            if (Math.abs(strafe) > 0.05F) {
                 playWallClimbSound(player, honeySound, false);
             }
-        } else if (intoWall > 0.45D) {
-            // Actively pushing into the wall -> climb steadily upward
+        } else if (forward > 0.05F) {
+            // Pressing W -> climb steadily UP (plus optional A/D sideways)
             player.setDeltaMovement(vx, climbUpSpeed, vz);
             player.resetFallDistance();
             playWallClimbSound(player, honeySound, false);
         } else {
-            // Releasing keys (or moving strictly sideways without Shift) -> smooth ladder-like descent
+            // Neither W nor Shift -> smooth ladder-like descent (plus optional A/D sideways)
             player.setDeltaMovement(vx, -climbDownSpeed, vz);
             player.resetFallDistance();
             playWallClimbSound(player, honeySound, true);
