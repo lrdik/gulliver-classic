@@ -61,6 +61,10 @@ public final class Config {
             .comment("Tiny players (scale <= 0.5) cannot use huge regular beds, and instead sleep on wool blocks or carpets.")
             .define("enableTinyWoolSleep", true);
 
+    public static final ModConfigSpec.BooleanValue ENABLE_GIANT_HAY_SLEEP = BUILDER
+            .comment("Giant players (scale >= 2.0) cannot use tiny regular beds, and instead sleep on a size-scaled Hay Bale mattress (2x4 at 2x, 3x8 at 4x, 5x15 at 8x).")
+            .define("enableGiantHaySleep", true);
+
     public static final ModConfigSpec.BooleanValue ENABLE_SIZE_SOUNDS = BUILDER
             .comment("Scale entity voice, footstep, eating, and hurt sound pitch & volume based on entity size.")
             .define("enableSizeSounds", true);

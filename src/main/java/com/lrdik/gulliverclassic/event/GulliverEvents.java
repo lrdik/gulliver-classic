@@ -297,56 +297,101 @@ public final class GulliverEvents {
 
     @SubscribeEvent
     public void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
-        if (!Config.ENABLE_TINY_WOOL_SLEEP.get() || event.getHand() != InteractionHand.MAIN_HAND) {
+        if (event.getHand() != InteractionHand.MAIN_HAND) {
             return;
         }
 
         Player player = event.getEntity();
-        if (!SizeManager.isTiny(player)) {
-            return;
-        }
-
         Level level = event.getLevel();
         BlockPos pos = event.getPos();
         BlockState state = level.getBlockState(pos);
 
-        if (state.getBlock() instanceof BedBlock) {
-            if (!level.isClientSide()) {
-                player.displayClientMessage(Component.translatable("message.gulliverclassic.bed_too_big"), true);
+        // 1) Tiny players (<= 0.5x): reject huge beds, sleep on Wool or Carpet
+        if (Config.ENABLE_TINY_WOOL_SLEEP.get() && SizeManager.isTiny(player)) {
+            if (state.getBlock() instanceof BedBlock) {
+                if (!level.isClientSide()) {
+                    player.displayClientMessage(Component.translatable("message.gulliverclassic.bed_too_big"), true);
+                }
+                event.setCancellationResult(InteractionResult.sidedSuccess(level.isClientSide()));
+                event.setCanceled(true);
+                return;
             }
-            event.setCancellationResult(InteractionResult.sidedSuccess(level.isClientSide()));
-            event.setCanceled(true);
+
+            if (isWoolSleepBlock(state) && player.getMainHandItem().isEmpty() && !player.isShiftKeyDown()) {
+                if (player instanceof ServerPlayer serverPlayer) {
+                    var result = serverPlayer.startSleepInBed(pos);
+                    result.ifLeft(problem -> {
+                        if (problem.getMessage() != null) {
+                            serverPlayer.displayClientMessage(problem.getMessage(), true);
+                        }
+                    });
+                    result.ifRight(unit -> {
+                        double sleepY = state.is(BlockTags.WOOL_CARPETS) ? pos.getY() + 0.08D : pos.getY() + 1.02D;
+                        serverPlayer.teleportTo(pos.getX() + 0.5D, sleepY, pos.getZ() + 0.5D);
+                        GulliverAdvancements.grant(serverPlayer, "cozy_carpet", "slept");
+                    });
+                }
+                event.setCancellationResult(InteractionResult.sidedSuccess(level.isClientSide()));
+                event.setCanceled(true);
+            }
             return;
         }
 
-        if (isWoolSleepBlock(state) && player.getMainHandItem().isEmpty() && !player.isShiftKeyDown()) {
-            if (player instanceof ServerPlayer serverPlayer) {
-                var result = serverPlayer.startSleepInBed(pos);
-                result.ifLeft(problem -> {
-                    if (problem.getMessage() != null) {
-                        serverPlayer.displayClientMessage(problem.getMessage(), true);
-                    }
-                });
-                result.ifRight(unit -> {
-                    double sleepY = state.is(BlockTags.WOOL_CARPETS) ? pos.getY() + 0.08D : pos.getY() + 1.02D;
-                    serverPlayer.teleportTo(pos.getX() + 0.5D, sleepY, pos.getZ() + 0.5D);
-                    GulliverAdvancements.grant(serverPlayer, "cozy_carpet", "slept");
-                });
+        // 2) Giant players (>= 2.0x): reject tiny beds, sleep on a size-scaled Hay Bale mattress!
+        if (Config.ENABLE_GIANT_HAY_SLEEP.get() && SizeManager.isGiant(player)) {
+            double scale = SizeManager.getCurrentScale(player);
+            int reqW = getGiantHayBedWidth(scale);
+            int reqL = getGiantHayBedLength(scale);
+
+            if (state.getBlock() instanceof BedBlock) {
+                if (!level.isClientSide()) {
+                    player.displayClientMessage(
+                            Component.translatable("message.gulliverclassic.bed_too_small", reqW, reqL),
+                            true
+                    );
+                }
+                event.setCancellationResult(InteractionResult.sidedSuccess(level.isClientSide()));
+                event.setCanceled(true);
+                return;
             }
-            event.setCancellationResult(InteractionResult.sidedSuccess(level.isClientSide()));
-            event.setCanceled(true);
+
+            if (state.is(Blocks.HAY_BLOCK) && player.getMainHandItem().isEmpty() && !player.isShiftKeyDown()) {
+                Vec3 bedCenter = findGiantHayBedCenter(level, pos, reqW, reqL);
+                if (bedCenter == null) {
+                    if (!level.isClientSide()) {
+                        player.displayClientMessage(
+                                Component.translatable("message.gulliverclassic.hay_bed_too_small", reqW, reqL),
+                                true
+                        );
+                    }
+                    event.setCancellationResult(InteractionResult.sidedSuccess(level.isClientSide()));
+                    event.setCanceled(true);
+                    return;
+                }
+
+                if (player instanceof ServerPlayer serverPlayer) {
+                    var result = serverPlayer.startSleepInBed(pos);
+                    result.ifLeft(problem -> {
+                        if (problem.getMessage() != null) {
+                            serverPlayer.displayClientMessage(problem.getMessage(), true);
+                        }
+                    });
+                    result.ifRight(unit -> serverPlayer.teleportTo(bedCenter.x, bedCenter.y, bedCenter.z));
+                }
+                event.setCancellationResult(InteractionResult.sidedSuccess(level.isClientSide()));
+                event.setCanceled(true);
+            }
         }
     }
 
     @SubscribeEvent
     public void onCanPlayerSleep(CanPlayerSleepEvent event) {
-        if (!Config.ENABLE_TINY_WOOL_SLEEP.get()) {
-            return;
-        }
-
         ServerPlayer player = event.getEntity();
         BlockState state = event.getState();
-        if (!SizeManager.isTiny(player) || !isWoolSleepBlock(state)) {
+
+        boolean tinyWool = Config.ENABLE_TINY_WOOL_SLEEP.get() && SizeManager.isTiny(player) && isWoolSleepBlock(state);
+        boolean giantHay = Config.ENABLE_GIANT_HAY_SLEEP.get() && SizeManager.isGiant(player) && state.is(Blocks.HAY_BLOCK);
+        if (!tinyWool && !giantHay) {
             return;
         }
 
@@ -357,7 +402,9 @@ public final class GulliverEvents {
             event.setProblem(Player.BedSleepingProblem.NOT_POSSIBLE_HERE);
             return;
         }
-        if (player.position().distanceToSqr(Vec3.atCenterOf(pos)) > 9.0D) {
+
+        double maxDist = giantHay ? (4.0D + SizeManager.getCurrentScale(player) * 1.4D) : 3.2D;
+        if (player.position().distanceToSqr(Vec3.atCenterOf(pos)) > maxDist * maxDist) {
             event.setProblem(Player.BedSleepingProblem.TOO_FAR_AWAY);
             return;
         }
@@ -397,20 +444,94 @@ public final class GulliverEvents {
 
     @SubscribeEvent
     public void onCanContinueSleeping(CanContinueSleepingEvent event) {
-        if (!Config.ENABLE_TINY_WOOL_SLEEP.get()) {
+        if (!(event.getEntity() instanceof Player player)) {
             return;
         }
-        if (!(event.getEntity() instanceof Player player) || !SizeManager.isTiny(player)) {
+        if (event.getProblem() != Player.BedSleepingProblem.NOT_POSSIBLE_HERE) {
             return;
         }
-        if (event.getProblem() == Player.BedSleepingProblem.NOT_POSSIBLE_HERE) {
-            player.getSleepingPos().ifPresent(pos -> {
-                BlockState state = player.level().getBlockState(pos);
-                if (isWoolSleepBlock(state) && !player.level().isDay()) {
-                    event.setContinueSleeping(true);
+
+        boolean tinyEnabled = Config.ENABLE_TINY_WOOL_SLEEP.get() && SizeManager.isTiny(player);
+        boolean giantEnabled = Config.ENABLE_GIANT_HAY_SLEEP.get() && SizeManager.isGiant(player);
+        if (!tinyEnabled && !giantEnabled) {
+            return;
+        }
+
+        player.getSleepingPos().ifPresent(pos -> {
+            BlockState state = player.level().getBlockState(pos);
+            boolean validCustomBed = (tinyEnabled && isWoolSleepBlock(state))
+                    || (giantEnabled && state.is(Blocks.HAY_BLOCK));
+            if (validCustomBed && !player.level().isDay()) {
+                event.setContinueSleeping(true);
+            }
+        });
+    }
+
+    /**
+     * Required Hay Bale mattress width for a lying giant (0.6 * scale, min 2).
+     * 2x -> 2, 4x -> 3, 8x -> 5.
+     */
+    public static int getGiantHayBedWidth(double scale) {
+        return Math.max(2, (int) Math.ceil(0.6D * scale));
+    }
+
+    /**
+     * Required Hay Bale mattress length for a lying giant (1.8 * scale, min 4).
+     * 2x -> 4 (2x4), 4x -> 8 (3x8), 8x -> 15 (5x15).
+     */
+    public static int getGiantHayBedLength(double scale) {
+        return Math.max(4, (int) Math.ceil(1.8D * scale));
+    }
+
+    /**
+     * Checks whether the clicked Hay Bale belongs to a solid reqW x reqL (or reqL x reqW)
+     * flat mattress of Hay Bales at the same Y level, and returns the top-center sleeping position.
+     */
+    @Nullable
+    private static Vec3 findGiantHayBedCenter(Level level, BlockPos clicked, int reqW, int reqL) {
+        int r = Math.max(reqW, reqL) - 1;
+        int size = 2 * r + 1;
+        int[][] pref = new int[size + 1][size + 1];
+        int y = clicked.getY();
+        int ox = clicked.getX() - r;
+        int oz = clicked.getZ() - r;
+
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        for (int gx = 0; gx < size; gx++) {
+            for (int gz = 0; gz < size; gz++) {
+                cursor.set(ox + gx, y, oz + gz);
+                int isHay = level.getBlockState(cursor).is(Blocks.HAY_BLOCK) ? 1 : 0;
+                pref[gx + 1][gz + 1] = isHay + pref[gx][gz + 1] + pref[gx + 1][gz] - pref[gx][gz];
+            }
+        }
+
+        // Try both orientations: reqW x reqL and reqL x reqW
+        Vec3 found = findMatchingRectCenter(pref, size, r, ox, y, oz, reqW, reqL);
+        if (found != null) {
+            return found;
+        }
+        return findMatchingRectCenter(pref, size, r, ox, y, oz, reqL, reqW);
+    }
+
+    @Nullable
+    private static Vec3 findMatchingRectCenter(int[][] pref, int size, int r, int ox, int y, int oz, int dx, int dz) {
+        int needed = dx * dz;
+        int minStartX = Math.max(0, r - dx + 1);
+        int maxStartX = Math.min(size - dx, r);
+        int minStartZ = Math.max(0, r - dz + 1);
+        int maxStartZ = Math.min(size - dz, r);
+
+        for (int sx = minStartX; sx <= maxStartX; sx++) {
+            for (int sz = minStartZ; sz <= maxStartZ; sz++) {
+                int sum = pref[sx + dx][sz + dz] - pref[sx][sz + dz] - pref[sx + dx][sz] + pref[sx][sz];
+                if (sum == needed) {
+                    double centerX = ox + sx + dx * 0.5D;
+                    double centerZ = oz + sz + dz * 0.5D;
+                    return new Vec3(centerX, y + 1.02D, centerZ);
                 }
-            });
+            }
         }
+        return null;
     }
 
     @SubscribeEvent

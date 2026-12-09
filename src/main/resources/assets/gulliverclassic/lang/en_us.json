@@ -31,6 +31,8 @@
   "item.minecraft.tipped_arrow.effect.minifying": "Arrow of Minifying",
 
   "message.gulliverclassic.bed_too_big": "This bed is way too huge! Try sleeping on a carpet or wool block.",
+  "message.gulliverclassic.bed_too_small": "This bed is way too tiny! Build a %sx%s Hay Bale mattress to sleep.",
+  "message.gulliverclassic.hay_bed_too_small": "This hay pile is too small for your size! You need at least a %sx%s Hay Bale mattress.",
   "message.gulliverclassic.no_room_to_grow": "Not enough room to grow! Move into an open space.",
   "message.gulliverclassic.permanent_size": "Your permanent base size is now %s!",
   "message.gulliverclassic.size_restored": "Your size has been restored to normal (1x).",
@@ -70,6 +72,7 @@
   "gulliverclassic.configuration.enableTinyPredators": "Tiny Prey Predators (Cats/Foxes/Chickens)",
   "gulliverclassic.configuration.enableTinyGrassStealth": "Tall Grass Stealth",
   "gulliverclassic.configuration.enableTinyWoolSleep": "Sleep on Wool & Carpets",
+  "gulliverclassic.configuration.enableGiantHaySleep": "Giant Scaled Hay Bale Beds",
   "gulliverclassic.configuration.enableSizeSounds": "Size-Scaled Sounds & Pitch",
   "gulliverclassic.configuration.enableGiantFootsteps": "Giant Heavy Footsteps & Dust",
   "gulliverclassic.configuration.enableGiantCameraShake": "Giant Camera Shake",

@@ -31,6 +31,8 @@
   "item.minecraft.tipped_arrow.effect.minifying": "Стрела уменьшения",
 
   "message.gulliverclassic.bed_too_big": "Эта кровать слишком огромная! Ложитесь спать на ковёр или блок шерсти.",
+  "message.gulliverclassic.bed_too_small": "Эта кровать слишком крошечная! Соберите лежанку из снопов сена минимум %s×%s.",
+  "message.gulliverclassic.hay_bed_too_small": "Лежанка из сена слишком мала для вашего размера! Нужно минимум %s×%s снопов сена.",
   "message.gulliverclassic.no_room_to_grow": "Недостаточно места для роста! Выйдите из узкого пространства.",
   "message.gulliverclassic.permanent_size": "Ваш постоянный размер теперь: %s!",
   "message.gulliverclassic.size_restored": "Ваш размер вернулся к норме (1x).",
@@ -70,6 +72,7 @@
   "gulliverclassic.configuration.enableTinyPredators": "Охота мелких хищников (кошки/лисы/куры)",
   "gulliverclassic.configuration.enableTinyGrassStealth": "Стелс в траве для лилипута",
   "gulliverclassic.configuration.enableTinyWoolSleep": "Сон на шерсти и коврах",
+  "gulliverclassic.configuration.enableGiantHaySleep": "Лежанки из сена для гигантов",
   "gulliverclassic.configuration.enableSizeSounds": "Звуки и pitch от размера",
   "gulliverclassic.configuration.enableGiantFootsteps": "Тяжёлые шаги гиганта и пыль",
   "gulliverclassic.configuration.enableGiantCameraShake": "Тряска камеры от гиганта",

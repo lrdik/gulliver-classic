@@ -30,6 +30,7 @@ A classic **Gulliver's Mod** reimagining for **Minecraft 1.21.1 (NeoForge)** —
 - **Metabolism & Thorns**: Tiny snacks grant up to `4x` nutrition and hunger drains slowly; cacti and sweet berry bushes hurt much more.
 
 ### Giant Colossus (`>= 2.0x`)
+- **Scaled Hay Bale Beds**: Regular beds are too tiny — build a flat **Hay Bale** mattress matching your size (`2×4` at `2x`, `3×8` at `4x`, `5×15` at `8x`) and right-click with an empty hand to sleep!
 - **Sweeping Cleave Attacks**: Fully-charged melee swings cleave nearby enemies with wide knockback and bass sweep effects.
 - **Ground Slam Shockwave**: Land from a height (`>= 1.5` blocks) while holding `Shift` to unleash a shockwave that damages and launches nearby mobs.
 - **Stomping, Trampling & Cobweb Breaking**: Crush smaller mobs, trample farmland/plants, and tear straight through cobwebs on the move.
