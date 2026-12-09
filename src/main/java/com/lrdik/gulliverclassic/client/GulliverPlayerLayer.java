@@ -123,8 +123,10 @@ public class GulliverPlayerLayer extends RenderLayer<AbstractClientPlayer, Playe
         if (player.horizontalCollision) {
             return true;
         }
-        // Keep wall-cling pose active when holding ONLY Shift against a wall in mid-air!
-        return player.isShiftKeyDown() && !player.onGround() && GulliverEvents.findClimbedWallNormal(player) != null;
+        // Keep climbing pose active while clinging (Shift) OR slowly descending down the wall
+        return !player.onGround()
+                && (player.isShiftKeyDown() || player.getDeltaMovement().y <= 0.08D)
+                && GulliverEvents.findClimbedWallNormal(player) != null;
     }
 
     public static boolean isClimbingHoney(Player player) {
@@ -136,7 +138,8 @@ public class GulliverPlayerLayer extends RenderLayer<AbstractClientPlayer, Playe
         if (!GulliverEvents.isTouchingHoneyBlock(player)) {
             return false;
         }
-        return player.horizontalCollision || (player.isShiftKeyDown() && !player.onGround());
+        return player.horizontalCollision
+                || (!player.onGround() && (player.isShiftKeyDown() || player.getDeltaMovement().y <= 0.08D));
     }
 
     public static boolean isClimbingWall(Player player) {

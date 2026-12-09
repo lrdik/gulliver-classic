@@ -1143,8 +1143,24 @@ public final class GulliverEvents {
             if (player.tickCount % 11 == 0) {
                 GulliverSounds.playTinySlimeSquish(player);
             }
-        } else if (player instanceof ServerPlayer serverPlayer && !player.onGround() && wallNormal != null && player.getY() > player.yo + 0.01D) {
-            GulliverAdvancements.grant(serverPlayer, "slime_climber", "climbed");
+        } else if (!player.onGround() && wallNormal != null) {
+            // Ladder-like slow descent when releasing movement keys in mid-air against the wall
+            double awayDot = motion.x * wallNormal.x + motion.z * wallNormal.z;
+            if (motion.y <= 0.05D && awayDot >= -0.004D) {
+                double suctionX = wallNormal.x * 0.003D;
+                double suctionZ = wallNormal.z * 0.003D;
+                player.setDeltaMovement(
+                        motion.x * 0.72D + suctionX,
+                        -0.036D,
+                        motion.z * 0.72D + suctionZ
+                );
+                player.resetFallDistance();
+                if (player.tickCount % 14 == 0) {
+                    GulliverSounds.playTinySlimeSquish(player);
+                }
+            } else if (player instanceof ServerPlayer serverPlayer && player.getY() > player.yo + 0.01D) {
+                GulliverAdvancements.grant(serverPlayer, "slime_climber", "climbed");
+            }
         }
     }
 
@@ -1340,6 +1356,14 @@ public final class GulliverEvents {
             }
             if (player instanceof ServerPlayer serverPlayer) {
                 GulliverAdvancements.grant(serverPlayer, "honey_hands", "climbed_honey");
+            }
+        } else if (!player.onGround() && motion.y <= 0.05D) {
+            // Ladder-like slow descent down the honey block when releasing keys
+            player.setDeltaMovement(motion.x * 0.72D, -0.040D, motion.z * 0.72D);
+            player.resetFallDistance();
+            if (level.isClientSide() && player.tickCount % 16 == 0 && Config.ENABLE_SIZE_SOUNDS.get()) {
+                level.playLocalSound(player.getX(), player.getY(), player.getZ(),
+                        SoundEvents.HONEY_BLOCK_SLIDE, SoundSource.PLAYERS, 0.20F, 1.45F, false);
             }
         } else if (player instanceof ServerPlayer serverPlayer && !player.onGround() && player.getY() > player.yo + 0.01D) {
             GulliverAdvancements.grant(serverPlayer, "honey_hands", "climbed_honey");
