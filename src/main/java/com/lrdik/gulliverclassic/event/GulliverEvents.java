@@ -64,6 +64,7 @@ import net.neoforged.neoforge.event.entity.living.LivingKnockBackEvent;
 import net.neoforged.neoforge.event.entity.player.CanContinueSleepingEvent;
 import net.neoforged.neoforge.event.entity.player.CanPlayerSleepEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerFlyableFallEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.level.ExplosionKnockbackEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
@@ -500,20 +501,36 @@ public final class GulliverEvents {
             return;
         }
 
-        if (!entity.level().isClientSide()
-                && SizeManager.isGiant(entity)
+        if (!entity.level().isClientSide() && SizeManager.isGiant(entity) && event.getDistance() >= 1.5F) {
+            triggerGiantLanding(entity, event.getDistance());
+        }
+    }
+
+    /**
+     * Creative players (mayFly == true) fire PlayerFlyableFallEvent instead of LivingFallEvent.
+     */
+    @SubscribeEvent
+    public void onPlayerFlyableFall(PlayerFlyableFallEvent event) {
+        Player player = event.getEntity();
+        if (!player.level().isClientSide()
+                && !player.getAbilities().flying
+                && SizeManager.isGiant(player)
                 && event.getDistance() >= 1.5F) {
-            if (Config.ENABLE_GIANT_GROUND_SLAM.get()
-                    && entity instanceof Player giantPlayer
-                    && giantPlayer.isShiftKeyDown()
-                    && event.getDistance() >= 2.5F) {
-                handleGiantGroundSlam(giantPlayer, event.getDistance());
-            } else {
-                GulliverSounds.playGiantLanding(entity, event.getDistance());
-            }
-            if (Config.ENABLE_GIANT_TRAMPLING.get() && event.getDistance() >= 2.0F) {
-                handleGiantTrampling(entity);
-            }
+            triggerGiantLanding(player, event.getDistance());
+        }
+    }
+
+    private static void triggerGiantLanding(LivingEntity entity, float fallDistance) {
+        if (Config.ENABLE_GIANT_GROUND_SLAM.get()
+                && entity instanceof Player giantPlayer
+                && giantPlayer.isShiftKeyDown()
+                && fallDistance >= 1.5F) {
+            handleGiantGroundSlam(giantPlayer, fallDistance);
+        } else {
+            GulliverSounds.playGiantLanding(entity, fallDistance);
+        }
+        if (Config.ENABLE_GIANT_TRAMPLING.get() && fallDistance >= 2.0F) {
+            handleGiantTrampling(entity);
         }
     }
 
